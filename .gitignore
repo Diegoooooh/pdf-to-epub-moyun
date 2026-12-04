@@ -1,0 +1,21 @@
+# macOS system files
+.DS_Store
+.AppleDouble
+._*
+
+# Build outputs
+build/
+*.app/
+*.dmg
+*.zip
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local personal files / test books / API notes
+*.docx
+*.pdf
+*.epub
+*.env
+*.secret
