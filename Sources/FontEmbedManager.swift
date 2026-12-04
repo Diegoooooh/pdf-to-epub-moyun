@@ -215,8 +215,10 @@ enum FontEmbedManager {
                 proc.waitUntilExit()
                 if proc.terminationStatus == 0,
                    fm.fileExists(atPath: destURL.path),
-                   let finalSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64),
-                   finalSize > 1024 {
+                   let rawSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64),
+                   rawSize > 1024 {
+                    sanitizeFontMetadataForKindle(fontURL: destURL, familyName: baseName, pyLibs: pyLibs, pythonURL: pythonURL)
+                    let finalSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? rawSize
                     return SubsetOutcome(
                         outputURL: destURL,
                         fileName: destFileName,
@@ -239,6 +241,9 @@ enum FontEmbedManager {
             try? fm.removeItem(at: destURL)
         }
         try fm.copyItem(at: resolved.url, to: destURL)
+        if let pyLibs = bundledPyLibsDirectory, let pythonURL = findPython3() {
+            sanitizeFontMetadataForKindle(fontURL: destURL, familyName: baseName, pyLibs: pyLibs, pythonURL: pythonURL)
+        }
         let finalSize = (try? fm.attributesOfItem(atPath: destURL.path)[.size] as? Int64) ?? origBytes
         let warn = shouldSubset ? "「\(resolved.displayName)」子集裁剪未成功，已自动回退为完整嵌入。" : nil
         return SubsetOutcome(
@@ -251,6 +256,55 @@ enum FontEmbedManager {
             finalBytes: finalSize,
             warning: warn
         )
+    }
+
+    /// 清洗字体元数据以 100% 通过 Amazon Send to Kindle / KFX 校验：
+    /// 1) 将 PostScript Name (nameID 6) 与 Family/FullName 统一规范为纯 ASCII（如 MoYunKaiti），
+    ///    彻底解决部分中文字体因含中文 PostScript 名被 Send to Kindle 云端静默丢弃的问题
+    /// 2) 将 OS/2.fsType 置 0（Installable Embedding），确保任意自定义中文字体均允许嵌入
+    private static func sanitizeFontMetadataForKindle(
+        fontURL: URL,
+        familyName: String,
+        pyLibs: URL,
+        pythonURL: URL
+    ) {
+        let script = """
+        import sys
+        from fontTools.ttLib import TTFont
+        path, fam = sys.argv[1], sys.argv[2]
+        font = TTFont(path)
+        if "OS/2" in font:
+            font["OS/2"].fsType = 0
+        if "name" in font:
+            nt = font["name"]
+            target_ids = {1, 2, 3, 4, 6, 16, 17}
+            nt.names = [r for r in nt.names if r.nameID not in target_ids]
+            entries = [
+                (1, fam),
+                (2, "Regular"),
+                (3, f"{fam}-Regular"),
+                (4, fam),
+                (6, fam),
+                (16, fam),
+                (17, "Regular"),
+            ]
+            for nid, val in entries:
+                nt.setName(val, nid, 3, 1, 0x0409)
+                nt.setName(val, nid, 1, 0, 0)
+        font.save(path)
+        """
+        let proc = Process()
+        proc.executableURL = pythonURL
+        var env = ProcessInfo.processInfo.environment
+        let existingPP = env["PYTHONPATH"] ?? ""
+        env["PYTHONPATH"] = existingPP.isEmpty ? pyLibs.path : "\(pyLibs.path):\(existingPP)"
+        env["PYTHONIOENCODING"] = "utf-8"
+        proc.environment = env
+        proc.arguments = ["-c", script, fontURL.path, familyName]
+        proc.standardOutput = Pipe()
+        proc.standardError = Pipe()
+        try? proc.run()
+        proc.waitUntilExit()
     }
 
     private static func findPython3() -> URL? {

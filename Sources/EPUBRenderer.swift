@@ -8,17 +8,18 @@ enum EPUBRenderer {
 
     private static func kaitiFontStack(hasEmbeddedKaiti: Bool) -> String {
         if hasEmbeddedKaiti {
-            return "\"MoYunKaiti\", \"LXGW WenKai\", \"Kaiti SC\", \"STKaiti\", \"KaiTi\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", \"楷体\", serif"
+            return "\"MoYunKaiti\", \"STKai\", \"LXGW WenKai\", \"Kaiti SC\", \"STKaiti\", \"KaiTi\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", cursive"
         }
-        return "\"LXGW WenKai\", \"KaiTi\", \"STKaiti\", \"Kaiti SC\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", \"AR PL UKai CN\", \"楷体\", serif"
+        return "\"STKai\", \"LXGW WenKai\", \"KaiTi\", \"STKaiti\", \"Kaiti SC\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", cursive"
     }
 
     private static func kaitiInlineStyleAttribute(settings: TypesettingSettings, hasEmbeddedKaiti: Bool) -> String {
         guard settings.lockKaitiFont else { return "" }
+        // 注意：Kindle KFX 编译器会丢弃含 `!important` 的行内 font-family，因此行内使用纯净声明 + cursive 楷体映射
         let stack = hasEmbeddedKaiti
-            ? "'MoYunKaiti', 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', serif"
-            : "'LXGW WenKai', 'KaiTi', 'STKaiti', 'Kaiti SC', serif"
-        return " style=\"font-family: \(stack) !important;\""
+            ? "'MoYunKaiti', 'STKai', 'LXGW WenKai', 'KaiTi', 'Kaiti SC', cursive"
+            : "'STKai', 'LXGW WenKai', 'KaiTi', 'Kaiti SC', cursive"
+        return " style=\"font-family: \(stack);\""
     }
 
     static func generateCSS(
@@ -227,11 +228,11 @@ enum EPUBRenderer {
             widows: 2;
         }
 
-        /* 楷体大段引文（史料、文献、学术引文）—— 锁定楷体不被阅读器换字覆盖 */
+        /* 楷体大段引文（史料、文献、学术引文）—— Kindle KFX 安全规范（无 !important，结尾 cursive 映射 Kindle 楷体） */
         blockquote.kaiti-quote,
         blockquote.kaiti-quote p,
         blockquote.kaiti-quote span {
-            font-family: \(kaitiFamily)\(kaitiLockSuffix);
+            font-family: \(kaitiFamily);
         }
         blockquote.kaiti-quote {
             font-size: 0.96em;
@@ -242,11 +243,11 @@ enum EPUBRenderer {
             widows: 2;
         }
 
-        /* 楷体信件 / 电文 / 日记 —— 锁定楷体不被阅读器换字覆盖 */
+        /* 楷体信件 / 电文 / 日记 —— Kindle KFX 安全规范 */
         div.kaiti-letter,
         div.kaiti-letter p,
         div.kaiti-letter span {
-            font-family: \(kaitiFamily)\(kaitiLockSuffix);
+            font-family: \(kaitiFamily);
         }
         div.kaiti-letter {
             font-size: 0.96em;
@@ -255,6 +256,20 @@ enum EPUBRenderer {
             page-break-inside: avoid;
             break-inside: avoid;
         }
+
+        /* 微信读书 / Apple Books（WebKit/Blink 内核）增强锁定，Kindle KFX 会安全忽略此块而不丢弃上方基础规则 */
+        \(settings.lockKaitiFont ? """
+        @supports (-webkit-appearance: none) {
+            blockquote.kaiti-quote,
+            blockquote.kaiti-quote p,
+            blockquote.kaiti-quote span,
+            div.kaiti-letter,
+            div.kaiti-letter p,
+            div.kaiti-letter span {
+                font-family: \(kaitiFamily) !important;
+            }
+        }
+        """ : "")
         div.kaiti-letter p {
             margin: 0 0 0.4em 0;
             text-indent: \(indentRule);
