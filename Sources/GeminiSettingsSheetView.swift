@@ -134,27 +134,45 @@ struct GeminiSettingsSheetView: View {
         }
 
         Section("解析模型与自动分段") {
-            HStack(spacing: 6) {
-                Text("模型快选：")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                ForEach(PaddleOCRService.presetModels, id: \.id) { preset in
-                    let selected = vm.geminiConfig.paddleModel == preset.id
-                    Button(preset.label) {
-                        vm.geminiConfig.paddleModel = preset.id
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(selected ? .accentColor : .secondary)
-                    .controlSize(.mini)
-                }
-            }
-
             HStack(spacing: 8) {
                 Text("模型名")
                     .frame(width: 62, alignment: .leading)
                 TextField("PaddleOCR-VL-1.6", text: $vm.geminiConfig.paddleModel)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12, design: .monospaced))
+
+                Button {
+                    fetchPaddleModels()
+                } label: {
+                    if isFetchingModels {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("拉取列表", systemImage: "arrow.clockwise")
+                    }
+                }
+                .controlSize(.small)
+                .disabled(isFetchingModels)
+            }
+
+            if !liveModels.isEmpty {
+                Picker("可用模型", selection: $vm.geminiConfig.paddleModel) {
+                    ForEach(liveModels, id: \.self) { m in Text(m).tag(m) }
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Text("模型快选：")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ForEach(PaddleOCRService.presetModels, id: \.id) { preset in
+                        let selected = vm.geminiConfig.paddleModel == preset.id
+                        Button(preset.label) {
+                            vm.geminiConfig.paddleModel = preset.id
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(selected ? .accentColor : .secondary)
+                        .controlSize(.mini)
+                    }
+                }
             }
 
             Picker("每段切分页数", selection: $vm.geminiConfig.paddlePagesPerChunk) {
@@ -443,6 +461,23 @@ struct GeminiSettingsSheetView: View {
     }
 
     // MARK: - Actions
+
+    private func fetchPaddleModels() {
+        vm.geminiConfig.save()
+        let cfg = vm.geminiConfig
+        isFetchingModels = true
+        testStatusMessage = "正在从百度官方文档与远程清单拉取最新模型..."
+        testSucceeded = false
+        Task {
+            let result = await PaddleOCRService.fetchAvailableModels(config: cfg)
+            await MainActor.run {
+                isFetchingModels = false
+                liveModels = result.models
+                testSucceeded = true
+                testStatusMessage = result.sourceSummary
+            }
+        }
+    }
 
     private func runPaddleConnectionTest() {
         vm.geminiConfig.save()

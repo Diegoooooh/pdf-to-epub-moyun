@@ -99,6 +99,123 @@ enum PaddleOCRService {
         return !Task.isCancelled
     }
 
+    // MARK: - Live Multi-Source PaddleOCR Model Discovery
+
+    private static func makeURL(host: String, path: String) -> URL? {
+        var comps = URLComponents()
+        comps.scheme = "https"
+        comps.host = host
+        comps.path = path
+        return comps.url
+    }
+
+    /// 智能多源拉取百度 PaddleOCR 最新模型列表：
+    /// 1) 实时解析百度 AI Studio 官方文档页中的最新模型 ID（自动发现后续迭代版本）
+    /// 2) 同步 GitHub 仓库远程清单 paddle-models.json（免重新编译即可更新）
+    /// 3) 合并内置最新预设作为兜底，并按系列与版本号降序排列
+    static func fetchAvailableModels(config: GeminiAPIConfig) async -> (models: [String], sourceSummary: String) {
+        var collected = Set<String>()
+        var hitSources: [String] = []
+
+        // 1. Live fetch from Baidu AI Studio official PaddleOCR docs
+        let docPaths = ["/ai-doc/AISTUDIO/fml7mozw5", "/ai-doc/AISTUDIO/Mml7n69e7"]
+        var baiduModels = Set<String>()
+        for path in docPaths {
+            guard let url = makeURL(host: "ai.baidu.com", path: path) else { continue }
+            var req = URLRequest(url: url)
+            req.httpMethod = "GET"
+            req.timeoutInterval = 10
+            if let (data, resp) = try? await performPaddleRequest(req, bypassSystemProxy: config.paddleBypassSystemProxy),
+               let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+               let html = String(data: data, encoding: .utf8) {
+                for m in extractModelIDsFromText(html) {
+                    baiduModels.insert(m)
+                }
+            }
+            if !baiduModels.isEmpty { break }
+        }
+        if !baiduModels.isEmpty {
+            collected.formUnion(baiduModels)
+            hitSources.append("百度官方文档")
+        }
+
+        // 2. Sync remote manifest from GitHub repository via official GitHub Contents API
+        if let manifestURL = makeURL(host: "api.github.com", path: "/repos/Diegoooooh/pdf-to-epub-moyun/contents/paddle-models.json") {
+            var req = URLRequest(url: manifestURL)
+            req.httpMethod = "GET"
+            req.timeoutInterval = 10
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
+            if let (data, resp) = try? await GeminiAIService.performNetworkRequest(req, bypassSystemProxy: false),
+               let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let list = json["models"] as? [String] {
+                let valid = list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !valid.isEmpty {
+                    collected.formUnion(valid)
+                    hitSources.append("GitHub 远程清单")
+                }
+            }
+        }
+
+        // 3. Merge built-in presets & currently selected model so list is never empty
+        for preset in presetModels {
+            collected.insert(preset.id)
+        }
+        let current = config.paddleModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !current.isEmpty {
+            collected.insert(current)
+        }
+
+        let sorted = sortPaddleModels(Array(collected))
+        let summary = hitSources.isEmpty
+            ? "已加载 \(sorted.count) 个内置模型（在线源暂不可达，仍可手动输入任意新模型名）"
+            : "已拉取 \(sorted.count) 个模型（来源：\(hitSources.joined(separator: " + "))）"
+        return (sorted, summary)
+    }
+
+    private static func extractModelIDsFromText(_ text: String) -> [String] {
+        let pattern = #"(?<![A-Za-z0-9_-])((?:PaddleOCR-VL(?:-[0-9]+(?:\.[0-9]+)*)?)|(?:PP-StructureV[0-9]+(?:\.[0-9]+)*)|(?:PP-OCRv[0-9]+(?:\.[0-9]+)*))(?![A-Za-z0-9_-])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        var out: [String] = []
+        for m in matches {
+            let token = ns.substring(with: m.range(at: 1))
+            if !token.isEmpty { out.append(token) }
+        }
+        return out
+    }
+
+    private static func sortPaddleModels(_ models: [String]) -> [String] {
+        func familyRank(_ name: String) -> Int {
+            let lower = name.lowercased()
+            if lower.hasPrefix("paddleocr-vl") { return 0 }
+            if lower.hasPrefix("pp-structure") { return 1 }
+            if lower.hasPrefix("pp-ocr") { return 2 }
+            return 3
+        }
+        func versionTuple(_ name: String) -> [Int] {
+            guard let rx = try? NSRegularExpression(pattern: #"[0-9]+(?:\.[0-9]+)*"#),
+                  let m = rx.matches(in: name, range: NSRange(location: 0, length: (name as NSString).length)).last else {
+                return [0]
+            }
+            let verStr = (name as NSString).substring(with: m.range)
+            return verStr.split(separator: ".").compactMap { Int($0) }
+        }
+        return models.sorted { a, b in
+            let fa = familyRank(a), fb = familyRank(b)
+            if fa != fb { return fa < fb }
+            let va = versionTuple(a), vb = versionTuple(b)
+            for i in 0..<max(va.count, vb.count) {
+                let da = i < va.count ? va[i] : 0
+                let db = i < vb.count ? vb[i] : 0
+                if da != db { return da > db }
+            }
+            return a.count > b.count
+        }
+    }
+
     // MARK: - Zero-Quota Connection & Token Test
 
     static func testConnection(config: GeminiAPIConfig) async throws -> String {

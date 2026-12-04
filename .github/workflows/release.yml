@@ -1,0 +1,62 @@
+name: Build and Release macOS DMG
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（例如 1.0.1，不含 v 前缀）'
+        required: true
+        default: '1.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-arm64:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+            TAG="v${VERSION}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS app and DMG
+        run: |
+          chmod +x build.sh build-dmg.sh
+          bash build-dmg.sh "${{ steps.ver.outputs.version }}"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "build/墨韵EPUB.app" \
+            "build/MoYunEPUB-v${{ steps.ver.outputs.version }}-arm64.zip"
+          ls -lh build/
+
+      - name: Create GitHub Release and upload DMG + ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: 墨韵 EPUB ${{ steps.ver.outputs.tag }} (Apple Silicon)
+          generate_release_notes: true
+          body: |
+            ### 安装说明（Apple Silicon Mac，macOS 14.0+）
+            1. 下载下方 `MoYunEPUB-v${{ steps.ver.outputs.version }}-arm64.dmg` 并双击打开，将 **墨韵EPUB.app** 拖入 **Applications**。
+            2. 如首次打开提示「已损坏」或「无法验证开发者」，在终端运行以下命令即可解除系统拦截：
+               ```bash
+               xattr -cr /Applications/墨韵EPUB.app
+               ```
+          files: |
+            build/MoYunEPUB-v${{ steps.ver.outputs.version }}-arm64.dmg
+            build/MoYunEPUB-v${{ steps.ver.outputs.version }}-arm64.zip
