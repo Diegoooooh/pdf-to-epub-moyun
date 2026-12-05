@@ -28,7 +28,6 @@ final class AppViewModel: ObservableObject {
     @Published var selectedBlockID: UUID? = nil
 
     @Published var isExtracting: Bool = false
-    @Published var isRepairingEPUBs: Bool = false
     @Published var extractionProgress: ExtractionProgress = ExtractionProgress()
 
     @Published var previewTone: KindlePreviewTone = .paper
@@ -2076,44 +2075,6 @@ final class AppViewModel: ObservableObject {
                     DispatchQueue.main.async {
                         self.errorMessage = error.localizedDescription
                     }
-                }
-            }
-        }
-    }
-
-    // MARK: - Batch Repair Existing EPUB Fonts for Kindle / WeChat Read / Apple Books
-
-    func repairExistingEPUBsPanel() {
-        guard !isRepairingEPUBs else { return }
-        let panel = NSOpenPanel()
-        panel.title = "选择要批量修复字体与 Kindle 楷体样式的旧 EPUB（支持多选）"
-        panel.allowedContentTypes = [UTType(filenameExtension: "epub") ?? .data]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-
-        let urls = panel.urls
-        let activeSettings = project?.settings ?? TypesettingSettings()
-        isRepairingEPUBs = true
-        errorMessage = nil
-        flashStatus("正在批量修复 \(urls.count) 本旧 EPUB 的 Kindle 嵌入字体与楷体样式…")
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            let summary = EPUBFontRepairEngine.repairBatch(urls: urls, settings: activeSettings)
-            DispatchQueue.main.async {
-                self.isRepairingEPUBs = false
-                if !summary.succeeded.isEmpty {
-                    let outURLs = summary.succeeded.map(\.outputURL)
-                    NSWorkspace.shared.activateFileViewerSelecting(outURLs)
-                }
-                if summary.failed.isEmpty {
-                    let firstInfo = summary.succeeded.first?.fontSummary ?? ""
-                    let extra = firstInfo.isEmpty ? "" : "（\(firstInfo)）"
-                    self.flashStatus("批量修复完成：成功升级 \(summary.succeeded.count) 本 EPUB，已另存为「_精排字体.epub」\(extra)。")
-                } else {
-                    let failList = summary.failed.map { "\($0.url.lastPathComponent)：\($0.reason)" }.joined(separator: "；")
-                    self.flashStatus("批量修复完成：成功 \(summary.succeeded.count) 本，失败 \(summary.failed.count) 本。")
-                    self.errorMessage = "部分旧 EPUB 修复失败：\(failList)"
                 }
             }
         }

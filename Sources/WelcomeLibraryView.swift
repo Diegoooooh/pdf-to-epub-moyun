@@ -827,35 +827,16 @@ struct WelcomeLibraryView: View {
                         }
                     }
 
-                    HStack(spacing: 10) {
-                        Button {
-                            vm.openPDFPanel()
-                        } label: {
-                            Label("选择 PDF / EPUB 开始导入", systemImage: "folder.badge.plus")
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .frame(minWidth: 196)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.teal)
-                        .controlSize(.large)
-
-                        Button {
-                            vm.repairExistingEPUBsPanel()
-                        } label: {
-                            if vm.isRepairingEPUBs {
-                                HStack(spacing: 6) {
-                                    ProgressView().controlSize(.small)
-                                    Text("修复中…")
-                                }
-                            } else {
-                                Label("批量修复旧 EPUB", systemImage: "wand.and.stars")
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .disabled(vm.isRepairingEPUBs)
-                        .help("多选硬盘里旧版 .epub 文件，一键重写 Kindle 兼容双字体与楷体样式，另存为「_精排字体.epub」（不覆盖原件）")
+                    Button {
+                        vm.openPDFPanel()
+                    } label: {
+                        Label("选择 PDF / EPUB 开始导入", systemImage: "folder.badge.plus")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .frame(minWidth: 210)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.teal)
+                    .controlSize(.large)
 
                     Text("支持直接拖拽 .pdf / .epub 文件到窗口任意位置")
                         .font(.caption)

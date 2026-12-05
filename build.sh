@@ -46,7 +46,6 @@ swiftc \
   "$SRC_DIR/FontEmbedManager.swift" \
   "$SRC_DIR/EPUBRenderer.swift" \
   "$SRC_DIR/EPUBExporter.swift" \
-  "$SRC_DIR/EPUBFontRepairEngine.swift" \
   "$SRC_DIR/AppViewModel.swift" \
   "$SRC_DIR/LeftSidebarView.swift" \
   "$SRC_DIR/CenterEditorView.swift" \
