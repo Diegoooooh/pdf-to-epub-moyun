@@ -12,7 +12,7 @@
       <a class="brand" href="#">
         <span class="seal-mini">墨韵</span>
         <span>墨韵 EPUB</span>
-        <span class="ver-pill" id="nav-version">v1.2.1</span>
+        <span class="ver-pill" id="nav-version">v2.0.0</span>
       </a>
       <nav class="nav-links">
         <a href="#showcase">真实运行效果</a>
@@ -32,7 +32,7 @@
           <div class="eyebrow">macOS Native · Apple Silicon · EPUB 3.0</div>
           <h1>出版级中英与竖版 EPUB<span>真正落地 Kindle</span></h1>
           <p class="hero-desc">
-            专为人文社科、历史专著、英文原版扫描书与影印古籍打造的桌面精排工作台。支持标准右翻竖排、竖排六角括号 ︹…︺、省 Token 弹窗脚注与 Times New Roman 自动锁定。
+            专为人文社科、历史专著、英文原版扫描书与现代竖版印刷书打造的桌面精排工作台。v2.0 全面升级竖排引号与图注、原页图文对照重识及百度 PaddleOCR 2 路并发提速。
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" id="primary-download" href="#">
@@ -43,7 +43,7 @@
             </a>
           </div>
           <div class="release-meta">
-            <span id="release-ver-text">当前版本：v1.2.1</span>
+            <span id="release-ver-text">当前版本：v2.0.0</span>
             <span id="release-size-text">支持 macOS 14.0+ (M 系列芯片)</span>
             <span id="release-date-text">免费个人使用 · 零隐私上传</span>
           </div>
@@ -131,33 +131,33 @@
         <div class="sec-head">
           <div class="sec-tag">CORE CAPABILITIES</div>
           <h2>为真实读书痛点打磨的六大引擎</h2>
-          <p>所有核心排版能力均经中文学术专著、441 页英文扫描书与影印古籍实测验证。</p>
+          <p>所有核心排版能力均经中文学术专著、441 页英文扫描书与现代竖版印刷书实测验证。</p>
         </div>
         <div class="grid-3">
           <div class="card">
             <span class="card-num">01</span>
-            <h3>出版级竖版 EPUB</h3>
-            <p>启动页一键选横/竖排；写入 Kindle 专用竖排元信息与标准右翻，弯引号转「」『』，括号转中华书局风格 ︹…︺，1–2 位数字纵中横。</p>
+            <h3>竖版现代印刷书精排</h3>
+            <p>一键选横/竖排；真正竖排直角引号 ﹁﹂/﹃﹄、竖排图注、中华书局风格 ︹…︺、1–2 位数字纵中横与半角标点自动规范。</p>
           </div>
           <div class="card">
             <span class="card-num">02</span>
-            <h3>脚注省 85%+ Token</h3>
-            <p>启动页新增「识别脚注」开关：关闭直删注码与底注（0 Token）；开启先本地 0 Token 锚定，仅送漏锚条目与同页 2–3 段复核。</p>
+            <h3>原页对照 + 单页重识</h3>
+            <p>左侧新增「目录 | 原页对照」校对台，选中段落自动同步 PDF 原页，支持缩放核校与单页一键 PaddleOCR 重识（0 LLM Token）。</p>
           </div>
           <div class="card">
             <span class="card-num">03</span>
-            <h3>12 页严格按序接力</h3>
-            <p>并发 OCR 搭配连续页序重排缓冲器，严格按原始页码每 12 页送入文本精排，彻底告别章节乱序与跨页错拼。</p>
+            <h3>百度 OCR 提速 · 极省 Token</h3>
+            <p>原 PDF 切分 2 路并发直传百度 PaddleOCR，搭配 12 页严格按序接力与极简结构精排，兼容思考型模型且不增加 Token 消耗。</p>
           </div>
           <div class="card">
             <span class="card-num">04</span>
-            <h3>英文原版书与字体锁定</h3>
-            <p>自动过滤印刷目录页点线、合并多行英文大章标题、缝合首字下沉与连字符，自动识别英文书并锁定 Times New Roman。</p>
+            <h3>脚注省 85%+ Token</h3>
+            <p>启动页独立「识别脚注」开关：关闭直删注码与底注（0 Token）；开启先本地 0 Token 锚定，仅送漏锚条目与同页 2–3 段复核。</p>
           </div>
           <div class="card">
             <span class="card-num">05</span>
-            <h3>影印古籍后台自动识别</h3>
-            <p>自动检测竖排页面、右起列序重排、剔除木刻版心中缝与叶码，并将窄列双行小字夹注整理为浅灰小号楷体行内注释。</p>
+            <h3>英文原版书与字体锁定</h3>
+            <p>自动过滤印刷目录页点线、合并多行英文大章标题、缝合首字下沉与连字符，自动识别英文书并锁定 Times New Roman。</p>
           </div>
           <div class="card">
             <span class="card-num">06</span>
@@ -217,6 +217,10 @@
           <details class="faq-item">
             <summary>导出的竖版 EPUB 在 Kindle 上能正常右翻吗？</summary>
             <p>可以。导出时会自动写入 Kindle 专用的 primary-writing-mode 与标准 page-progression-direction="rtl"，实测兼容 Kindle、Apple Books、微信读书与 Kobo。</p>
+          </details>
+          <details class="faq-item">
+            <summary>会支持古籍影印版转换吗？</summary>
+            <p>不会。理由有三：① 目前已有其他专门的 OCR 工具或 AI 能做得更好；② 大众阅读的古籍普遍已有点校版，无需用影印版制作 EPUB；③ 若是冷门影印材料，制作流式 EPUB 对学术科研并无帮助。</p>
           </details>
         </div>
       </div>
@@ -356,7 +360,7 @@
       fetch(apiLatest)
         .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
         .then(function (data) {
-          const tag = data.tag_name || cfg.fallbackVersion || "v1.2.1";
+          const tag = data.tag_name || cfg.fallbackVersion || "v2.0.0";
           const zipAsset = (data.assets || []).find(function (a) { return a.name && a.name.endsWith(".zip"); }) || (data.assets || [])[0];
           const dlUrl = zipAsset ? zipAsset.browser_download_url : (data.html_url || (ghBase + "/releases/latest"));
           primaryBtn.href = dlUrl;
@@ -373,7 +377,7 @@
           }
         })
         .catch(function () {
-          const fb = cfg.fallbackVersion || "v1.2.1";
+          const fb = cfg.fallbackVersion || "v2.0.0";
           primaryBtn.textContent = "前往下载 macOS 版 (" + fb + ")";
         });
     })();
