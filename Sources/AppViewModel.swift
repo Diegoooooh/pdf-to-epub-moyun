@@ -43,9 +43,18 @@ final class AppViewModel: ObservableObject {
     @Published var pdfCoverPickerTarget: PDFCoverPickerTarget? = nil
     @Published var lastErrorIsAI: Bool = false
 
-    // MARK: - 2-Mode PDF Import Selection
+    // MARK: - 2-Mode PDF Import Selection & Default Writing Mode
     @Published var selectedImportMode: PDFImportMode = PDFImportMode.fromStored(UserDefaults.standard.string(forKey: "MoYunEPUB.PDFImportMode")) {
         didSet { UserDefaults.standard.set(selectedImportMode.rawValue, forKey: "MoYunEPUB.PDFImportMode") }
+    }
+    @Published var defaultWritingMode: WritingMode = {
+        if let raw = UserDefaults.standard.string(forKey: "MoYunEPUB.DefaultWritingMode"),
+           let mode = WritingMode(rawValue: raw) {
+            return mode
+        }
+        return .horizontal
+    }() {
+        didSet { UserDefaults.standard.set(defaultWritingMode.rawValue, forKey: "MoYunEPUB.DefaultWritingMode") }
     }
     @Published var pendingImportPDFURL: URL? = nil
 
@@ -467,7 +476,8 @@ final class AppViewModel: ObservableObject {
     }
 
     func importEPUB(from url: URL) {
-        let currentSettings = project?.settings ?? TypesettingSettings()
+        var currentSettings = project?.settings ?? TypesettingSettings()
+        if project == nil { currentSettings.writingMode = defaultWritingMode }
         isExtracting = true
         errorMessage = nil
         statusBannerMessage = nil
@@ -513,7 +523,8 @@ final class AppViewModel: ObservableObject {
     }
 
     func startPDFImport(from url: URL, mode: PDFImportMode) {
-        let currentSettings = project?.settings ?? TypesettingSettings()
+        var currentSettings = project?.settings ?? TypesettingSettings()
+        if project == nil { currentSettings.writingMode = defaultWritingMode }
         errorMessage = nil
         statusBannerMessage = nil
 

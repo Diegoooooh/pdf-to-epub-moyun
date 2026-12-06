@@ -134,12 +134,14 @@ enum EPUBExporter {
                 }
             }
 
-            if project.settings.embedKaitiFont && charSets.hasKaitiBlocks {
+            let needsVerticalKaitiNotes = (project.settings.writingMode == .verticalRTL) && charSets.bodyText.contains("（")
+            if project.settings.embedKaitiFont && (charSets.hasKaitiBlocks || needsVerticalKaitiNotes) {
                 if let resolvedKaiti = FontEmbedManager.resolveKaitiFont(settings: project.settings) {
+                    let kaitiSubsetText = needsVerticalKaitiNotes ? charSets.bodyText : charSets.kaitiText
                     let outcome = try FontEmbedManager.prepareFontForEPUB(
                         resolved: resolvedKaiti,
                         baseName: "MoYunKaiti",
-                        usedText: charSets.kaitiText,
+                        usedText: kaitiSubsetText,
                         shouldSubset: project.settings.subsetEmbeddedFonts,
                         fontsDir: fontsDir,
                         tempDir: tempDir
@@ -362,6 +364,7 @@ enum EPUBExporter {
             \(publisher.isEmpty ? "" : "<dc:publisher>\(EPUBRenderer.escapeXML(publisher))</dc:publisher>")
             \(description.isEmpty ? "" : "<dc:description>\(EPUBRenderer.escapeXML(description))</dc:description>")
             <meta property="dcterms:modified">\(isoDate)</meta>
+            \(isVerticalRTL ? "<meta name=\"primary-writing-mode\" content=\"vertical-rl\"/>" : "")
             \(hasCover ? "<meta name=\"cover\" content=\"cover-image\"/>" : "")
           </metadata>
           <manifest>

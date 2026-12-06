@@ -827,43 +827,92 @@ struct WelcomeLibraryView: View {
                         }
                     }
 
-                    HStack(spacing: 12) {
+                    VStack(spacing: 10) {
                         Button {
                             vm.openPDFPanel()
                         } label: {
                             Label("选择 PDF / EPUB 开始导入", systemImage: "folder.badge.plus")
                                 .font(.system(size: 13.5, weight: .semibold))
-                                .frame(minWidth: 204)
+                                .frame(minWidth: 230)
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.teal)
                         .controlSize(.large)
 
-                        Toggle(isOn: $vm.geminiConfig.enableFootnoteExtraction) {
-                            Text("识别脚注")
-                                .font(.system(size: 12.5, weight: .medium))
+                        HStack(spacing: 10) {
+                            Toggle(isOn: $vm.geminiConfig.enableFootnoteExtraction) {
+                                Text("识别脚注")
+                                    .font(.system(size: 12, weight: .medium))
+                            }
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.62))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        vm.geminiConfig.enableFootnoteExtraction ? Color.teal.opacity(0.38) : Color.primary.opacity(0.10),
+                                        lineWidth: 0.9
+                                    )
+                            )
+                            .onChange(of: vm.geminiConfig.enableFootnoteExtraction) { _, _ in
+                                vm.geminiConfig.save()
+                            }
+                            .help(vm.geminiConfig.enableFootnoteExtraction
+                                  ? "已开启：自动识别并生成 Kindle 弹窗脚注（已启用省 Token 精准复核）"
+                                  : "已关闭：跳过脚注排版与 AI 复核，自动删去正文注码与页底注释，仅保留纯净正文")
+
+                            HStack(spacing: 2) {
+                                Button {
+                                    vm.defaultWritingMode = .horizontal
+                                } label: {
+                                    Text("输出横排")
+                                        .font(.system(size: 11.5, weight: vm.defaultWritingMode == .horizontal ? .semibold : .regular))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4.5)
+                                        .background(
+                                            Capsule()
+                                                .fill(vm.defaultWritingMode == .horizontal ? Color.teal : Color.clear)
+                                        )
+                                        .foregroundStyle(vm.defaultWritingMode == .horizontal ? .white : .primary)
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    vm.defaultWritingMode = .verticalRTL
+                                } label: {
+                                    Text("输出竖排")
+                                        .font(.system(size: 11.5, weight: vm.defaultWritingMode == .verticalRTL ? .semibold : .regular))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4.5)
+                                        .background(
+                                            Capsule()
+                                                .fill(vm.defaultWritingMode == .verticalRTL ? Color.teal : Color.clear)
+                                        )
+                                        .foregroundStyle(vm.defaultWritingMode == .verticalRTL ? .white : .primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(2.5)
+                            .background(
+                                Capsule()
+                                    .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.62))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        vm.defaultWritingMode == .verticalRTL ? Color.teal.opacity(0.42) : Color.primary.opacity(0.10),
+                                        lineWidth: 0.9
+                                    )
+                            )
+                            .help(vm.defaultWritingMode == .verticalRTL
+                                  ? "输出传统竖排 EPUB：标准右翻、直角引号「」『』、1-2位数字纵中横、古籍典雅风格与浅灰楷体夹注"
+                                  : "输出标准现代横排 EPUB（导入后仍可在工作台随时一键切换横/竖排）")
                         }
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule()
-                                .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.62))
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    vm.geminiConfig.enableFootnoteExtraction ? Color.teal.opacity(0.38) : Color.primary.opacity(0.10),
-                                    lineWidth: 0.9
-                                )
-                        )
-                        .onChange(of: vm.geminiConfig.enableFootnoteExtraction) { _, _ in
-                            vm.geminiConfig.save()
-                        }
-                        .help(vm.geminiConfig.enableFootnoteExtraction
-                              ? "已开启：自动识别并生成 Kindle 弹窗脚注（已启用省 Token 精准复核）"
-                              : "已关闭：跳过脚注排版与 AI 复核，自动删去正文注码与页底注释，仅保留纯净正文")
                     }
 
                     Text("支持直接拖拽 .pdf / .epub 文件到窗口任意位置")
