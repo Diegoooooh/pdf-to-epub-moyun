@@ -407,7 +407,11 @@ final class AppViewModel: ObservableObject {
             return "<html><body style='font-family:-apple-system;color:#888;padding:40px;text-align:center;'>请在左侧选择一个章节以预览 Kindle 排版效果</body></html>"
         }
         let chapter = project.chapters[idx]
-        let previewBodyFontURL: String? = project.settings.embedBodyFont
+        let isEnglish = project.language.lowercased().hasPrefix("en")
+        let previewEnglishFontURL: String? = isEnglish
+            ? FontEmbedManager.resolveEnglishFont()?.url.absoluteString
+            : nil
+        let previewBodyFontURL: String? = (!isEnglish && project.settings.embedBodyFont)
             ? FontEmbedManager.resolveBodyFont(settings: project.settings)?.url.absoluteString
             : nil
         let previewKaitiFontURL: String? = project.settings.embedKaitiFont
@@ -431,7 +435,8 @@ final class AppViewModel: ObservableObject {
             previewTone: previewTone,
             previewFontSizePx: previewFontSize,
             embeddedBodyFontFilename: previewBodyFontURL,
-            embeddedKaitiFontFilename: previewKaitiFontURL
+            embeddedKaitiFontFilename: previewKaitiFontURL,
+            embeddedEnglishFontFilename: previewEnglishFontURL
         )
     }
 

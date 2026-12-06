@@ -8,31 +8,62 @@ enum EPUBRenderer {
 
     private static func kaitiFontStack(hasEmbeddedKaiti: Bool) -> String {
         if hasEmbeddedKaiti {
-            return "\"MoYunKaiti\", \"STKai\", \"LXGW WenKai\", \"Kaiti SC\", \"STKaiti\", \"KaiTi\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", cursive"
+            return "\"MoYunKaiti\", \"STKai\", \"KaiTi_GB2312\", \"KaiTi\", \"STKaiti\", \"Kaiti SC\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", cursive"
         }
-        return "\"STKai\", \"LXGW WenKai\", \"KaiTi\", \"STKaiti\", \"Kaiti SC\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", cursive"
+        return "\"STKai\", \"KaiTi_GB2312\", \"KaiTi\", \"STKaiti\", \"Kaiti SC\", \"Kaiti TC\", \"DFKai-SB\", \"BiauKai\", cursive"
     }
 
     private static func kaitiInlineStyleAttribute(settings: TypesettingSettings, hasEmbeddedKaiti: Bool) -> String {
         guard settings.lockKaitiFont else { return "" }
         // 注意：Kindle KFX 编译器会丢弃含 `!important` 的行内 font-family，因此行内使用纯净声明 + cursive 楷体映射
         let stack = hasEmbeddedKaiti
-            ? "'MoYunKaiti', 'STKai', 'LXGW WenKai', 'KaiTi', 'Kaiti SC', cursive"
-            : "'STKai', 'LXGW WenKai', 'KaiTi', 'Kaiti SC', cursive"
+            ? "'MoYunKaiti', 'STKai', 'KaiTi', 'STKaiti', 'Kaiti SC', cursive"
+            : "'STKai', 'KaiTi', 'STKaiti', 'Kaiti SC', cursive"
+        return " style=\"font-family: \(stack);\""
+    }
+
+    private static func englishFontStack(hasEmbeddedEnglish: Bool) -> String {
+        if hasEmbeddedEnglish {
+            return "\"MoYunEnglish\", \"Times New Roman\", \"Times\", Georgia, serif"
+        }
+        return "\"Times New Roman\", \"Times\", Georgia, serif"
+    }
+
+    private static func englishInlineStyleAttribute(isEnglish: Bool, hasEmbeddedEnglish: Bool) -> String {
+        guard isEnglish else { return "" }
+        let stack = hasEmbeddedEnglish
+            ? "'MoYunEnglish', 'Times New Roman', 'Times', serif"
+            : "'Times New Roman', 'Times', serif"
         return " style=\"font-family: \(stack);\""
     }
 
     static func generateCSS(
         settings: TypesettingSettings,
+        language: String = "zh-CN",
         forPreview: Bool,
         previewTone: KindlePreviewTone = .paper,
         previewFontSizePx: Int = 16,
         embeddedBodyFontFilename: String? = nil,
-        embeddedKaitiFontFilename: String? = nil
+        embeddedKaitiFontFilename: String? = nil,
+        embeddedEnglishFontFilename: String? = nil
     ) -> String {
         let isVertical = settings.writingMode == .verticalRTL
+        let isEnglish = language.lowercased().hasPrefix("en")
 
         var fontFaceRules: [String] = []
+
+        if let engFile = embeddedEnglishFontFilename {
+            let fontURL = forPreview ? engFile : "../Fonts/\(engFile)"
+            let fmt = FontEmbedManager.cssFormat(forFilename: engFile)
+            fontFaceRules.append("""
+            @font-face {
+                font-family: "MoYunEnglish";
+                src: url("\(fontURL)") format("\(fmt)");
+                font-weight: normal;
+                font-style: normal;
+            }
+            """)
+        }
 
         if let bodyFile = embeddedBodyFontFilename {
             let fontURL = forPreview ? bodyFile : "../Fonts/\(bodyFile)"
@@ -63,33 +94,39 @@ enum EPUBRenderer {
         let fontFaceRule = fontFaceRules.joined(separator: "\n\n")
         let hasEmbeddedBody = (embeddedBodyFontFilename != nil)
         let hasEmbeddedKaiti = (embeddedKaitiFontFilename != nil)
-        let kaitiFamily = kaitiFontStack(hasEmbeddedKaiti: hasEmbeddedKaiti)
-        let kaitiLockSuffix = settings.lockKaitiFont ? " !important" : ""
+        let hasEmbeddedEnglish = (embeddedEnglishFontFilename != nil)
+        let englishFamily = englishFontStack(hasEmbeddedEnglish: hasEmbeddedEnglish)
+        let kaitiFamily = isEnglish ? englishFamily : kaitiFontStack(hasEmbeddedKaiti: hasEmbeddedKaiti)
 
         let bodyFamily: String
         let headingFamily: String
-        switch settings.theme {
-        case .academic:
-            bodyFamily = hasEmbeddedBody
-                ? "\"MoYunBody\", \"Source Han Serif SC\", \"Songti SC\", \"STSong\", \"SimSun\", \"Noto Serif CJK SC\", Georgia, serif"
-                : "\"Songti SC\", \"STSong\", \"SimSun\", \"Noto Serif CJK SC\", Georgia, serif"
-            headingFamily = hasEmbeddedBody
-                ? "\"MoYunBody\", \"PingFang SC\", \"Heiti SC\", \"STHeiti\", \"Microsoft YaHei\", sans-serif"
-                : "\"PingFang SC\", \"Heiti SC\", \"STHeiti\", \"Microsoft YaHei\", sans-serif"
-        case .classical:
-            bodyFamily = hasEmbeddedBody
-                ? "\"MoYunBody\", \"Source Han Serif SC\", \"Songti TC\", \"Songti SC\", \"STSong\", \"PMingLiU\", \"Noto Serif CJK TC\", serif"
-                : "\"Songti TC\", \"Songti SC\", \"STSong\", \"PMingLiU\", \"Noto Serif CJK TC\", serif"
-            headingFamily = hasEmbeddedBody
-                ? "\"MoYunBody\", \"Songti TC\", \"STSong\", \"Kaiti TC\", serif"
-                : "\"Songti TC\", \"STSong\", \"Kaiti TC\", serif"
-        case .minimal:
-            bodyFamily = hasEmbeddedBody
-                ? "\"MoYunBody\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", -apple-system, sans-serif"
-                : "\"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", -apple-system, sans-serif"
-            headingFamily = hasEmbeddedBody
-                ? "\"MoYunBody\", \"PingFang SC\", \"Heiti SC\", -apple-system, sans-serif"
-                : "\"PingFang SC\", \"Heiti SC\", -apple-system, sans-serif"
+        if isEnglish {
+            bodyFamily = englishFamily
+            headingFamily = englishFamily
+        } else {
+            switch settings.theme {
+            case .academic:
+                bodyFamily = hasEmbeddedBody
+                    ? "\"MoYunBody\", \"Source Han Serif SC\", \"Songti SC\", \"STSong\", \"SimSun\", \"Noto Serif CJK SC\", Georgia, serif"
+                    : "\"Songti SC\", \"STSong\", \"SimSun\", \"Noto Serif CJK SC\", Georgia, serif"
+                headingFamily = hasEmbeddedBody
+                    ? "\"MoYunBody\", \"PingFang SC\", \"Heiti SC\", \"STHeiti\", \"Microsoft YaHei\", sans-serif"
+                    : "\"PingFang SC\", \"Heiti SC\", \"STHeiti\", \"Microsoft YaHei\", sans-serif"
+            case .classical:
+                bodyFamily = hasEmbeddedBody
+                    ? "\"MoYunBody\", \"Source Han Serif SC\", \"Songti TC\", \"Songti SC\", \"STSong\", \"PMingLiU\", \"Noto Serif CJK TC\", serif"
+                    : "\"Songti TC\", \"Songti SC\", \"STSong\", \"PMingLiU\", \"Noto Serif CJK TC\", serif"
+                headingFamily = hasEmbeddedBody
+                    ? "\"MoYunBody\", \"Songti TC\", \"STSong\", \"Kaiti TC\", serif"
+                    : "\"Songti TC\", \"STSong\", \"Kaiti TC\", serif"
+            case .minimal:
+                bodyFamily = hasEmbeddedBody
+                    ? "\"MoYunBody\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", -apple-system, sans-serif"
+                    : "\"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", -apple-system, sans-serif"
+                headingFamily = hasEmbeddedBody
+                    ? "\"MoYunBody\", \"PingFang SC\", \"Heiti SC\", -apple-system, sans-serif"
+                    : "\"PingFang SC\", \"Heiti SC\", -apple-system, sans-serif"
+            }
         }
 
         // Theme-specific visual rules
@@ -258,7 +295,13 @@ enum EPUBRenderer {
         }
 
         /* 微信读书 / Apple Books（WebKit/Blink 内核）增强锁定，Kindle KFX 会安全忽略此块而不丢弃上方基础规则 */
-        \(settings.lockKaitiFont ? """
+        \(isEnglish ? """
+        @supports (-webkit-appearance: none) {
+            body, p, p.body-p, h1, h2, h3, blockquote, div.kaiti-letter, figcaption, aside.footnote-item {
+                font-family: \(englishFamily) !important;
+            }
+        }
+        """ : (settings.lockKaitiFont ? """
         @supports (-webkit-appearance: none) {
             blockquote.kaiti-quote,
             blockquote.kaiti-quote p,
@@ -269,7 +312,7 @@ enum EPUBRenderer {
                 font-family: \(kaitiFamily) !important;
             }
         }
-        """ : "")
+        """ : ""))
         div.kaiti-letter p {
             margin: 0 0 0.4em 0;
             text-indent: \(indentRule);
@@ -381,15 +424,18 @@ enum EPUBRenderer {
         previewTone: KindlePreviewTone = .paper,
         previewFontSizePx: Int = 16,
         embeddedBodyFontFilename: String? = nil,
-        embeddedKaitiFontFilename: String? = nil
+        embeddedKaitiFontFilename: String? = nil,
+        embeddedEnglishFontFilename: String? = nil
     ) -> String {
         let conv = { (s: String) in ScriptConverter.convert(s, mode: settings.scriptConversion) }
         let titleEsc = escapeXML(conv(chapter.title))
         let chPrefix = "ch\(chapterIndex)"
-        let kaitiInline = kaitiInlineStyleAttribute(settings: settings, hasEmbeddedKaiti: embeddedKaitiFontFilename != nil)
+        let isEnglish = language.lowercased().hasPrefix("en")
+        let englishInline = englishInlineStyleAttribute(isEnglish: isEnglish, hasEmbeddedEnglish: embeddedEnglishFontFilename != nil)
+        let kaitiInline = isEnglish ? englishInline : kaitiInlineStyleAttribute(settings: settings, hasEmbeddedKaiti: embeddedKaitiFontFilename != nil)
 
         var bodyParts: [String] = []
-        bodyParts.append("<h1 class=\"chapter-title\">\(titleEsc)</h1>")
+        bodyParts.append("<h1 class=\"chapter-title\"\(englishInline)>\(titleEsc)</h1>")
 
         // Build lookup for footnotes so inline markers link cleanly
         let footnoteMap = Dictionary(grouping: chapter.footnotes, by: \.marker)
@@ -398,14 +444,14 @@ enum EPUBRenderer {
             let converted = conv(block.text)
             switch block.kind {
             case .heading1:
-                bodyParts.append("<h1 class=\"chapter-title\">\(escapeXML(converted))</h1>")
+                bodyParts.append("<h1 class=\"chapter-title\"\(englishInline)>\(escapeXML(converted))</h1>")
             case .heading2:
-                bodyParts.append("<h2 class=\"section-title\">\(escapeXML(converted))</h2>")
+                bodyParts.append("<h2 class=\"section-title\"\(englishInline)>\(escapeXML(converted))</h2>")
             case .heading3:
-                bodyParts.append("<h3 class=\"subsection-title\">\(escapeXML(converted))</h3>")
+                bodyParts.append("<h3 class=\"subsection-title\"\(englishInline)>\(escapeXML(converted))</h3>")
             case .paragraph:
                 let htmlText = renderTextWithFootnotes(converted, chPrefix: chPrefix, hasFootnote: { footnoteMap[$0] != nil }, popupEnabled: settings.kindlePopupFootnotes)
-                bodyParts.append("<p class=\"body-p\">\(htmlText)</p>")
+                bodyParts.append("<p class=\"body-p\"\(englishInline)>\(htmlText)</p>")
             case .kaitiQuote:
                 let htmlText = renderTextWithFootnotes(converted, chPrefix: chPrefix, hasFootnote: { footnoteMap[$0] != nil }, popupEnabled: settings.kindlePopupFootnotes)
                 bodyParts.append("<blockquote class=\"kaiti-quote\"\(kaitiInline)>\(htmlText)</blockquote>")
@@ -417,7 +463,7 @@ enum EPUBRenderer {
                 }.joined(separator: "\n")
                 bodyParts.append("<div class=\"kaiti-letter\"\(kaitiInline)>\n\(inner)\n</div>")
             case .caption:
-                bodyParts.append("<p class=\"caption-p\">\(escapeXML(converted))</p>")
+                bodyParts.append("<p class=\"caption-p\"\(englishInline)>\(escapeXML(converted))</p>")
             case .image:
                 if let src = imageSrcResolver(block) {
                     let rawCap = TextFidelityEngine.isAutoPlaceholderImageCaption(block.imageCaption) ? "" : (block.imageCaption ?? "")
@@ -439,15 +485,15 @@ enum EPUBRenderer {
         if !chapter.footnotes.isEmpty {
             var fnParts: [String] = []
             fnParts.append("<section class=\"footnotes\" epub:type=\"footnotes\">")
-            fnParts.append("<h4>\(conv("注释"))</h4>")
+            fnParts.append("<h4>\(isEnglish ? "Notes" : conv("注释"))</h4>")
             for fn in chapter.footnotes {
                 let fnID = "fn-\(chPrefix)-\(sanitizeID(fn.marker))"
                 let refID = "ref-\(chPrefix)-\(sanitizeID(fn.marker))"
                 let fnText = escapeXML(conv(fn.text))
                 if settings.kindlePopupFootnotes {
-                    fnParts.append("<aside class=\"footnote-item\" epub:type=\"footnote\" id=\"\(fnID)\"><p><a class=\"fn-back\" href=\"#\(refID)\">[\(escapeXML(fn.marker))]</a> \(fnText)</p></aside>")
+                    fnParts.append("<aside class=\"footnote-item\" epub:type=\"footnote\" id=\"\(fnID)\"><p\(englishInline)><a class=\"fn-back\" href=\"#\(refID)\">[\(escapeXML(fn.marker))]</a> \(fnText)</p></aside>")
                 } else {
-                    fnParts.append("<div class=\"footnote-item\" id=\"\(fnID)\"><p><a class=\"fn-back\" href=\"#\(refID)\">[\(escapeXML(fn.marker))]</a> \(fnText)</p></div>")
+                    fnParts.append("<div class=\"footnote-item\" id=\"\(fnID)\"><p\(englishInline)><a class=\"fn-back\" href=\"#\(refID)\">[\(escapeXML(fn.marker))]</a> \(fnText)</p></div>")
                 }
             }
             fnParts.append("</section>")
@@ -459,11 +505,13 @@ enum EPUBRenderer {
         if forPreview {
             let css = generateCSS(
                 settings: settings,
+                language: language,
                 forPreview: true,
                 previewTone: previewTone,
                 previewFontSizePx: previewFontSizePx,
                 embeddedBodyFontFilename: embeddedBodyFontFilename,
-                embeddedKaitiFontFilename: embeddedKaitiFontFilename
+                embeddedKaitiFontFilename: embeddedKaitiFontFilename,
+                embeddedEnglishFontFilename: embeddedEnglishFontFilename
             )
             // Interactive Kindle Popup Footnote simulator for the macOS preview pane ONLY
             let previewScript = """

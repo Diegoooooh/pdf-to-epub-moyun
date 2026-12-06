@@ -1571,7 +1571,7 @@ final class PDFExtractionEngine {
         return CGFloat(bestBucket) / 100.0
     }
 
-    private static func detectLanguage(_ text: String) -> String {
+    static func detectLanguage(_ text: String) -> String {
         var cjk = 0
         var latin = 0
         for ch in text {

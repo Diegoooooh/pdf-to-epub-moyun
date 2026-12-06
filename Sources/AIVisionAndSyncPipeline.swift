@@ -541,6 +541,8 @@ extension GeminiAIService {
         project.qualityIssues = post.issues
         project.textPageCount = totalTextPages
         project.ocrPageCount = totalOCRPages
+        let langSample = post.chapters.flatMap(\.blocks).prefix(30).map(\.text).joined(separator: " ")
+        project.language = PDFExtractionEngine.detectLanguage(langSample)
 
         // Copyright-page-only metadata extraction
         let pageSamples = post.chapters.flatMap(\.blocks).map { (pageNum: $0.sourcePage, text: $0.text) }

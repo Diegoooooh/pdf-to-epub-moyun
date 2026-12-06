@@ -66,7 +66,22 @@ enum FontEmbedManager {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    static var builtInEnglishFontURL: URL? {
+        if let dir = bundledFontsDirectory {
+            let bundled = dir.appendingPathComponent("times.ttf")
+            if FileManager.default.fileExists(atPath: bundled.path) { return bundled }
+        }
+        let sysTimes = URL(fileURLWithPath: "/System/Library/Fonts/Supplemental/Times New Roman.ttf")
+        if FileManager.default.fileExists(atPath: sysTimes.path) { return sysTimes }
+        return nil
+    }
+
     // MARK: - Resolve Active Fonts
+
+    static func resolveEnglishFont() -> ResolvedFont? {
+        guard let url = builtInEnglishFontURL else { return nil }
+        return makeResolved(url: url, displayName: "Times New Roman（锁定）", isCustom: false)
+    }
 
     static func resolveBodyFont(settings: TypesettingSettings) -> ResolvedFont? {
         if let customPath = settings.customBodyFontPath,

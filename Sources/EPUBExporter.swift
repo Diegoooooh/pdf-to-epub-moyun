@@ -84,61 +84,86 @@ enum EPUBExporter {
         """
         try ibooksOptionsXML.write(to: metaInfDir.appendingPathComponent("com.apple.ibooks.display-options.xml"), atomically: true, encoding: .utf8)
 
-        // 3. Embedded Body Font + Kaiti Font (with automatic smart subsetting)
+        // 3. Embedded Body Font + Kaiti Font + Locked English Times New Roman Font (with automatic smart subsetting)
+        let isEnglishBook = bookLang.lowercased().hasPrefix("en")
         let charSets = FontEmbedManager.collectBookCharacterSets(project: project)
         var embeddedBodyFile: String? = nil
         var embeddedBodyMediaType: String? = nil
         var embeddedKaitiFile: String? = nil
         var embeddedKaitiMediaType: String? = nil
+        var embeddedEnglishFile: String? = nil
+        var embeddedEnglishMediaType: String? = nil
         var fontSummaryParts: [String] = []
 
-        if project.settings.embedBodyFont {
-            if let resolvedBody = FontEmbedManager.resolveBodyFont(settings: project.settings) {
+        if isEnglishBook {
+            if let resolvedEnglish = FontEmbedManager.resolveEnglishFont() {
                 let outcome = try FontEmbedManager.prepareFontForEPUB(
-                    resolved: resolvedBody,
-                    baseName: "MoYunBody",
+                    resolved: resolvedEnglish,
+                    baseName: "MoYunEnglish",
                     usedText: charSets.bodyText,
                     shouldSubset: project.settings.subsetEmbeddedFonts,
                     fontsDir: fontsDir,
                     tempDir: tempDir
                 )
-                embeddedBodyFile = outcome.fileName
-                embeddedBodyMediaType = outcome.mediaType
+                embeddedEnglishFile = outcome.fileName
+                embeddedEnglishMediaType = outcome.mediaType
                 if let w = outcome.warning { warnings.append(w) }
                 let sizeStr = ByteCountFormatter.string(fromByteCount: outcome.finalBytes, countStyle: .file)
-                fontSummaryParts.append("\(resolvedBody.displayName) \(sizeStr)")
+                fontSummaryParts.append("\(resolvedEnglish.displayName) \(sizeStr)")
             } else {
-                warnings.append("未找到内置或自定义正文字体，已回退为阅读器默认正文字体。")
+                warnings.append("未找到 Times New Roman 字体文件，已使用系统 Times New Roman 锁定字体栈。")
             }
-        }
+        } else {
+            if project.settings.embedBodyFont {
+                if let resolvedBody = FontEmbedManager.resolveBodyFont(settings: project.settings) {
+                    let outcome = try FontEmbedManager.prepareFontForEPUB(
+                        resolved: resolvedBody,
+                        baseName: "MoYunBody",
+                        usedText: charSets.bodyText,
+                        shouldSubset: project.settings.subsetEmbeddedFonts,
+                        fontsDir: fontsDir,
+                        tempDir: tempDir
+                    )
+                    embeddedBodyFile = outcome.fileName
+                    embeddedBodyMediaType = outcome.mediaType
+                    if let w = outcome.warning { warnings.append(w) }
+                    let sizeStr = ByteCountFormatter.string(fromByteCount: outcome.finalBytes, countStyle: .file)
+                    fontSummaryParts.append("\(resolvedBody.displayName) \(sizeStr)")
+                } else {
+                    warnings.append("未找到内置或自定义正文字体，已回退为阅读器默认正文字体。")
+                }
+            }
 
-        if project.settings.embedKaitiFont && charSets.hasKaitiBlocks {
-            if let resolvedKaiti = FontEmbedManager.resolveKaitiFont(settings: project.settings) {
-                let outcome = try FontEmbedManager.prepareFontForEPUB(
-                    resolved: resolvedKaiti,
-                    baseName: "MoYunKaiti",
-                    usedText: charSets.kaitiText,
-                    shouldSubset: project.settings.subsetEmbeddedFonts,
-                    fontsDir: fontsDir,
-                    tempDir: tempDir
-                )
-                embeddedKaitiFile = outcome.fileName
-                embeddedKaitiMediaType = outcome.mediaType
-                if let w = outcome.warning { warnings.append(w) }
-                let sizeStr = ByteCountFormatter.string(fromByteCount: outcome.finalBytes, countStyle: .file)
-                let lockTag = project.settings.lockKaitiFont ? "已锁定" : "可切换"
-                fontSummaryParts.append("\(resolvedKaiti.displayName) \(sizeStr)（\(lockTag)）")
-            } else {
-                warnings.append("未找到内置或自定义楷体字体，已自动回退为系统楷体栈。")
+            if project.settings.embedKaitiFont && charSets.hasKaitiBlocks {
+                if let resolvedKaiti = FontEmbedManager.resolveKaitiFont(settings: project.settings) {
+                    let outcome = try FontEmbedManager.prepareFontForEPUB(
+                        resolved: resolvedKaiti,
+                        baseName: "MoYunKaiti",
+                        usedText: charSets.kaitiText,
+                        shouldSubset: project.settings.subsetEmbeddedFonts,
+                        fontsDir: fontsDir,
+                        tempDir: tempDir
+                    )
+                    embeddedKaitiFile = outcome.fileName
+                    embeddedKaitiMediaType = outcome.mediaType
+                    if let w = outcome.warning { warnings.append(w) }
+                    let sizeStr = ByteCountFormatter.string(fromByteCount: outcome.finalBytes, countStyle: .file)
+                    let lockTag = project.settings.lockKaitiFont ? "已锁定" : "可切换"
+                    fontSummaryParts.append("\(resolvedKaiti.displayName) \(sizeStr)（\(lockTag)）")
+                } else {
+                    warnings.append("未找到内置或自定义楷体字体，已自动回退为系统楷体栈。")
+                }
             }
         }
 
         // 4. Styles/book.css
         let css = EPUBRenderer.generateCSS(
             settings: project.settings,
+            language: bookLang,
             forPreview: false,
             embeddedBodyFontFilename: embeddedBodyFile,
-            embeddedKaitiFontFilename: embeddedKaitiFile
+            embeddedKaitiFontFilename: embeddedKaitiFile,
+            embeddedEnglishFontFilename: embeddedEnglishFile
         )
         try css.write(to: stylesDir.appendingPathComponent("book.css"), atomically: true, encoding: .utf8)
 
@@ -150,6 +175,9 @@ enum EPUBExporter {
         ]
         var spineItemIDs: [String] = []
 
+        if let engFile = embeddedEnglishFile, let engType = embeddedEnglishMediaType {
+            manifestItems.append(("font_english", "Fonts/\(engFile)", engType, nil))
+        }
         if let bodyFile = embeddedBodyFile, let bodyType = embeddedBodyMediaType {
             manifestItems.append(("font_body", "Fonts/\(bodyFile)", bodyType, nil))
         }
@@ -245,7 +273,8 @@ enum EPUBExporter {
                 imageSrcResolver: { blockImageHrefMap[$0.id] },
                 forPreview: false,
                 embeddedBodyFontFilename: embeddedBodyFile,
-                embeddedKaitiFontFilename: embeddedKaitiFile
+                embeddedKaitiFontFilename: embeddedKaitiFile,
+                embeddedEnglishFontFilename: embeddedEnglishFile
             )
             try xhtml.write(to: textDir.appendingPathComponent("\(chID).xhtml"), atomically: true, encoding: .utf8)
 
