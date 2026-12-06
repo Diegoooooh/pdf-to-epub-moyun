@@ -131,7 +131,7 @@ enum FontEmbedManager {
 
         // Common ASCII + Chinese/CJK punctuation & structural labels so numbers, quotes, TOC & footnotes never miss glyphs
         let baseChars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
-            + "，。、；：？！“”‘’「」『』（）《》〈〉【】〔〕——……·～　·－—–•◦❖*[]（）"
+            + "，。、；：？！“”‘’「」『』（）《》〈〉【】〔〕︹︺︵︶——……·～　·－—–•◦❖*[]（）"
             + "目录封面注释第章节卷篇附录参考文献后记序言前言引论导论结语"
 
         var bodySet = Set<Character>(baseChars)

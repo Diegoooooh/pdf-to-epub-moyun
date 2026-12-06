@@ -319,11 +319,17 @@ enum EPUBRenderer {
             font-size: 0.74em;
             padding: 2px 0;
         }
-        /* 古籍双行小字夹注 -> 浅灰小号楷体行内括号（全阅读器 100% 稳定兼容） */
+        /* 古籍双行小字夹注 -> 浅灰小号楷体行内注释（全阅读器 100% 稳定兼容） */
         span.vertical-inline-note {
             font-family: \(kaitiFamily);
             font-size: 0.84em;
             opacity: 0.78;
+        }
+        /* 竖排六角括号 ︹…︺ 显式回退思源宋体，确保楷体_GB2312 等缺 FE39/FE3A 字形的字体也能 100% 清晰竖直显示 */
+        span.v-bracket,
+        blockquote.kaiti-quote span.v-bracket,
+        div.kaiti-letter span.v-bracket {
+            font-family: \(bodyFamily) !important;
         }
         """ : ""
 
@@ -723,20 +729,28 @@ enum EPUBRenderer {
         }
     }
 
-    // MARK: - Vertical Typography Helpers (Corner Quotes, Tate-Chu-Yoko 1-2 Digits, Ancient Inline Notes)
+    // MARK: - Vertical Typography Helpers (Corner Quotes, Vertical Six-Angle Brackets ︹︺, Tate-Chu-Yoko 1-2 Digits, Ancient Inline Notes)
 
-    /// 竖排自动将横排弯引号 “”/‘’ 转为传统直角引号 「」/『』（严格保留原书简/繁体字符不变）
+    /// 竖排自动将横排弯引号 “”/‘’ 转为传统直角引号 「」/『』，
+    /// 并将中英文圆括号 () / （） 与六角括号 〔〕 统一转为中华书局古籍点校本风格的竖排六角括号 ︹…︺（严格保留原书简/繁体字符不变）
     static func convertQuotesForVertical(_ text: String) -> String {
         text
             .replacingOccurrences(of: "“", with: "「")
             .replacingOccurrences(of: "”", with: "」")
             .replacingOccurrences(of: "‘", with: "『")
             .replacingOccurrences(of: "’", with: "』")
+            .replacingOccurrences(of: "（", with: "︹")
+            .replacingOccurrences(of: "）", with: "︺")
+            .replacingOccurrences(of: "(", with: "︹")
+            .replacingOccurrences(of: ")", with: "︺")
+            .replacingOccurrences(of: "〔", with: "︹")
+            .replacingOccurrences(of: "〕", with: "︺")
     }
 
     /// 竖排行内精排：
     /// 1) 1–2 位独立阿拉伯数字自动包裹 `<span class="tcy">` 纵中横（4 位年份如 1949 与英文自然顺转）
-    /// 2) 古籍双行小字夹注 `（……）`（>= 6 字）自动包裹 `<span class="vertical-inline-note">` 浅灰小号楷体行内括号
+    /// 2) 古籍双行小字夹注 `︹……︺`（>= 6 字）自动包裹 `<span class="vertical-inline-note">` 浅灰小号楷体行内注释
+    /// 3) 为 `︹` / `︺` 显式回退到思源宋体竖排字形（确保 `KaiTi_GB2312` 等无 FE39/FE3A 字形的字体也能 100% 清晰显示且绝不出现豆腐块）
     static func formatVerticalInlineHTML(_ plainText: String, wrapInlineNotes: Bool = true) -> String {
         let escaped = escapeXML(plainText)
         var out = escaped
@@ -748,15 +762,19 @@ enum EPUBRenderer {
                 withTemplate: "<span class=\"tcy\">$1</span>"
             )
         }
-        // 2. Wrap ancient parenthetical inline annotations （……） (>= 6 chars) in <span class="vertical-inline-note">
+        // 2. Wrap ancient parenthetical inline annotations ︹……︺ (>= 6 chars) in <span class="vertical-inline-note">
         if wrapInlineNotes,
-           let noteRx = try? NSRegularExpression(pattern: #"（([^（）]{6,220})）"#) {
+           let noteRx = try? NSRegularExpression(pattern: #"︹([^︹︺]{6,220})︺"#) {
             out = noteRx.stringByReplacingMatches(
                 in: out,
                 range: NSRange(out.startIndex..., in: out),
-                withTemplate: "<span class=\"vertical-inline-note\">（$1）</span>"
+                withTemplate: "<span class=\"vertical-inline-note\">︹$1︺</span>"
             )
         }
+        // 3. Ensure ︹ / ︺ always render with a font that contains U+FE39 / U+FE3A (SourceHanSerifSC / Songti SC)
+        out = out
+            .replacingOccurrences(of: "︹", with: "<span class=\"v-bracket\">︹</span>")
+            .replacingOccurrences(of: "︺", with: "<span class=\"v-bracket\">︺</span>")
         return out
     }
 
