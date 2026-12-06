@@ -47,6 +47,7 @@ final class PDFExtractionEngine {
     static func extractProject(
         from url: URL,
         settings: TypesettingSettings,
+        enableFootnotes: Bool = true,
         progressHandler: @escaping (ExtractionProgress) -> Void
     ) throws -> BookProject {
         guard let document = PDFDocument(url: url) else {
@@ -183,7 +184,7 @@ final class PDFExtractionEngine {
         let (bodyLines, extractedFootnotesByPage) = separateFootnotes(from: cleanedLines, bodyFontSize: bodyFontSize)
 
         // 5. Reconstruct paragraphs, headings, tables, kaiti quotes/letters, and deferred figures
-        let blocks = buildContentBlocks(
+        var blocks = buildContentBlocks(
             from: bodyLines,
             pageImages: pageImages,
             bodyFontSize: bodyFontSize,
@@ -191,18 +192,37 @@ final class PDFExtractionEngine {
             bodyRightEdge: bodyRightEdge,
             settings: settings
         )
+        blocks = TextFidelityEngine.normalizeEnglishBookBlocks(blocks).blocks
 
-        // 6. 不在本地导入阶段自动分目录；按章从 1 精准绑定并重排脚注，再应用学术词表与校验
-        let allFootnotes = extractedFootnotesByPage.keys.sorted().flatMap { extractedFootnotesByPage[$0] ?? [] }
+        // 6. 按开关决定是否保留并重排脚注（关闭则彻底删去正文注码与页底注释）
+        let allFootnotes: [FootnoteItem]
+        if enableFootnotes {
+            allFootnotes = extractedFootnotesByPage.keys.sorted().flatMap { extractedFootnotesByPage[$0] ?? [] }
+        } else {
+            blocks = FootnoteEngine.stripAllFootnotes(from: blocks)
+            allFootnotes = []
+        }
         let singleChapterTitle = project.title.isEmpty ? "全文正文" : project.title
-        let rawChapters = FootnoteEngine.renumberAllChapters([
-            BookChapter(
-                title: singleChapterTitle,
-                level: 1,
-                blocks: blocks,
-                footnotes: allFootnotes
-            )
-        ])
+        let rawChapters: [BookChapter]
+        if enableFootnotes {
+            rawChapters = FootnoteEngine.renumberAllChapters([
+                BookChapter(
+                    title: singleChapterTitle,
+                    level: 1,
+                    blocks: blocks,
+                    footnotes: allFootnotes
+                )
+            ])
+        } else {
+            rawChapters = [
+                BookChapter(
+                    title: singleChapterTitle,
+                    level: 1,
+                    blocks: blocks,
+                    footnotes: []
+                )
+            ]
+        }
         let post = TextFidelityEngine.postProcessChapters(rawChapters)
         project.chapters = post.chapters
         project.qualityIssues = post.issues
@@ -523,21 +543,15 @@ final class PDFExtractionEngine {
         return sortLinesInReadingOrder(recognized, detectTwoColumn: detectTwoColumn)
     }
 
-    // MARK: - Reading Order (Vertical RTL + Two-Column)
+    // MARK: - Reading Order (Vertical RTL + Ancient Center-Fold & Double-Row Annotation + Two-Column)
 
-    private static func sortLinesInReadingOrder(_ lines: [ExtractedLine], detectTwoColumn: Bool) -> [ExtractedLine] {
+    static func sortLinesInReadingOrder(_ lines: [ExtractedLine], detectTwoColumn: Bool) -> [ExtractedLine] {
         guard lines.count > 1 else { return lines }
 
-        // Check if page is predominantly vertical Chinese text
+        // Check if page is predominantly vertical Chinese text (影印古籍 / 竖版专著 -> 自动转现代横排)
         let verticalCount = lines.filter(\.isVertical).count
-        if Double(verticalCount) / Double(lines.count) > 0.55 {
-            // Right-to-left columns, top-to-bottom within each column
-            return lines.sorted { a, b in
-                if abs(a.normX - b.normX) > 0.025 {
-                    return a.normX > b.normX // Right column first!
-                }
-                return a.normY < b.normY
-            }
+        if Double(verticalCount) / Double(lines.count) > 0.50 {
+            return processVerticalAncientLines(lines)
         }
 
         // Check if page is two-column horizontal layout
@@ -556,6 +570,80 @@ final class PDFExtractionEngine {
             }
             return a.normY < b.normY
         }
+    }
+
+    /// 影印本古籍与竖版专著专用版面重组：
+    /// 1) 自动剔除版心/中缝/鱼尾（如页中 `0.45..0.55` 处的书名卷次叶码或 `ClutterCleaner.isAncientCenterFoldNoise`）
+    /// 2) 严格按传统「自右向左、自上而下」列序重排
+    /// 3) 自动识别并整合「双行小字夹注」（列宽明显窄于正文列宽 `< 0.68x` 的相邻双行小字合并为行内 `（…）`）
+    static func processVerticalAncientLines(_ lines: [ExtractedLine]) -> [ExtractedLine] {
+        let widths = lines.map(\.normWidth).filter { $0 > 0.005 }.sorted()
+        let medianW = widths.isEmpty ? 0.04 : widths[widths.count / 2]
+
+        // 1. Strip center-fold (版心/中缝/鱼尾) & outer woodblock margin noise
+        let filtered = lines.filter { line in
+            let t = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ClutterCleaner.isAncientCenterFoldNoise(t) { return false }
+            let centerX = line.normX + line.normWidth * 0.5
+            let inCenterFoldBand = centerX > 0.44 && centerX < 0.56 && t.count <= 16
+            if inCenterFoldBand && (
+                t.range(of: #"^[一二三四五六七八九十百千万卷第叶頁页\d\s·•]+$"#, options: .regularExpression) != nil
+                || t.range(of: #"(?:卷[一二三四五六七八九十百千万\d]+|第?[一二三四五六七八九十百千万\d]+[叶頁页])$"#, options: .regularExpression) != nil
+            ) {
+                return false
+            }
+            return true
+        }
+
+        // 2. Right-to-left columns, top-to-bottom within each column
+        let colTol = max(0.022, medianW * 0.55)
+        let sorted = filtered.sorted { a, b in
+            let ax = a.normX + a.normWidth * 0.5
+            let bx = b.normX + b.normWidth * 0.5
+            if abs(ax - bx) > colTol {
+                return ax > bx // Right column first!
+            }
+            return a.normY < b.normY
+        }
+
+        // 3. Merge adjacent narrow double-row inline annotations (双行小字夹注 -> （…）)
+        var merged: [ExtractedLine] = []
+        var i = 0
+        while i < sorted.count {
+            let cur = sorted[i]
+            if cur.normWidth < medianW * 0.68 && cur.text.count >= 2 {
+                var noteText = cur.text
+                var j = i + 1
+                while j < sorted.count {
+                    let nxt = sorted[j]
+                    let sameBandX = abs((nxt.normX + nxt.normWidth * 0.5) - (cur.normX + cur.normWidth * 0.5)) < medianW * 1.15
+                    if nxt.normWidth < medianW * 0.68 && sameBandX {
+                        noteText += nxt.text
+                        j += 1
+                    } else {
+                        break
+                    }
+                }
+                merged.append(ExtractedLine(
+                    text: "（\(noteText)）",
+                    pageIndex: cur.pageIndex,
+                    normX: cur.normX,
+                    normY: cur.normY,
+                    normWidth: cur.normWidth,
+                    normHeight: cur.normHeight,
+                    fontSize: cur.fontSize,
+                    isBold: cur.isBold,
+                    isKaitiOrFangsong: cur.isKaitiOrFangsong,
+                    isFromOCR: cur.isFromOCR,
+                    isVertical: cur.isVertical
+                ))
+                i = j
+            } else {
+                merged.append(cur)
+                i += 1
+            }
+        }
+        return merged
     }
 
     private static func isTwoColumnPage(_ lines: [ExtractedLine]) -> Bool {
@@ -1076,21 +1164,30 @@ final class PDFExtractionEngine {
     // MARK: - Headings & Tables Helpers
 
     static func matchesLevel1Heading(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty && t.count <= 80 else { return false }
+        // Never treat printed TOC dot-leader lines ("ONE: History Comes Knocking . . . 1") as real chapters
+        if ClutterCleaner.isPrintedTOCDotLeader(t) || ClutterCleaner.isGalleyProofSlug(t) { return false }
         let patterns = [
             #"^第[一二三四五六七八九十百千万零〇\d]+[卷编部篇章节回](?:[\s　：:\.].*)?$"#,
             #"^(?:序言|序论|前言|自序|导论|引言|绪论|引论|结语|结论|后记|跋|附录|参考文献|索引)(?:[\s　：:].*)?$"#,
-            #"^(?:Chapter|CHAPTER|Part|PART|Book|BOOK)\s+(?:\d+|[IVXLCDM]+)(?:[\s:\.\-].*)?$"#
+            #"^(?:Chapter|CHAPTER|Part|PART|Book|BOOK)\s+(?:\d{1,3}|[IVXLCDM]{1,7}|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|Twenty(?:[\s\-]+(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine))?|Thirty(?:[\s\-]+(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine))?|Forty(?:[\s\-]+(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine))?|Fifty)(?:[\s:\.\-—].*)?$"#,
+            #"^(?:PREFACE|PROLOGUE|INTRODUCTION|FOREWORD|EPILOGUE|AFTERWORD|CONCLUSION|ACKNOWLEDGMENTS|ACKNOWLEDGEMENTS|NOTES|ENDNOTES|APPENDIX(?:\s+[A-Z0-9]+)?|BIBLIOGRAPHY|IMAGE\s+CREDITS|INDEX)(?:[\s:\.\-—].*)?$"#
         ]
-        return patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+        return patterns.contains { t.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 
     static func matchesLevel2Heading(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty && t.count <= 80 else { return false }
+        if ClutterCleaner.isPrintedTOCDotLeader(t) || ClutterCleaner.isGalleyProofSlug(t) { return false }
         let patterns = [
             #"^[一二三四五六七八九十]+、.{1,35}$"#,
             #"^第[一二三四五六七八九十\d]+节(?:[\s　：:].*)?$"#,
-            #"^\d+\.\d+(?:\.\d+)?\s+.{1,45}$"#
+            #"^\d+\.\d+(?:\.\d+)?\s+.{1,55}$"#,
+            #"^(?:Section|SECTION)\s+(?:\d+|[IVXLCDM]+)(?:[\s:\.\-].*)?$"#
         ]
-        return patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+        return patterns.contains { t.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 
     private static func isSimpleTableLine(_ text: String) -> Bool {

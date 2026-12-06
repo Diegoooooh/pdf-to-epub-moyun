@@ -379,32 +379,70 @@ enum FootnoteEngine {
         return (renumbered.blocks, renumbered.footnotes)
     }
 
-    // MARK: - 4. Targeted AI Semantic Anchor Placement (ONLY for Unanchored Footnotes — Ultra-Low Token!)
+    // MARK: - 3b. Complete Footnote Stripping (When User Disables "识别脚注" Toggle)
+
+    /// 关闭「识别脚注」时，彻底清除正文中的一切脚注上标标记（[[fn:...]]、①–㊿、<sup>、[1]、LaTeX 上标），只保留纯净正文
+    static func stripInlineFootnoteMarkers(from text: String) -> String {
+        guard !text.isEmpty else { return text }
+        var s = TextFidelityEngine.cleanPaddleLaTeXFootnotes(text)
+        // 1. Remove [[fn:...]] tokens
+        s = s.replacingOccurrences(of: #"\s*\[\[fn:[^\]]+\]\]"#, with: "", options: .regularExpression)
+        // 2. Remove circled numbers ①..⑳, ㉑..㊿
+        s = s.replacingOccurrences(of: #"[①-⑳㉑-㊿]"#, with: "", options: .regularExpression)
+        // 3. Remove bracketed footnote indices [1]..[999], 〔1〕
+        s = s.replacingOccurrences(of: #"(?<=[^\s])\[(\d{1,3})\]"#, with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"〔\d{1,3}〕"#, with: "", options: .regularExpression)
+        // 4. Remove residual <sup>...</sup> tags
+        s = s.replacingOccurrences(of: #"<sup[^>]*>\s*[^<]{1,8}\s*</sup>"#, with: "", options: [.regularExpression, .caseInsensitive])
+        // 5. Collapse stray double spaces left behind
+        s = s.replacingOccurrences(of: #" {2,}"#, with: " ", options: .regularExpression)
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func stripAllFootnotes(from blocks: [ContentBlock]) -> [ContentBlock] {
+        blocks.map { blk in
+            guard blk.kind != .image && blk.kind != .table && blk.kind != .divider else { return blk }
+            var copy = blk
+            copy.text = stripInlineFootnoteMarkers(from: blk.text)
+            return copy
+        }
+    }
+
+    // MARK: - 4. Ultra-Low-Token Targeted AI Semantic Anchor Placement (Local 0-Token Rescue + Compact Batched AI!)
 
     private struct AnchorPlacementResponse: Decodable {
-        struct Placement: Decodable {
+        struct CompactPlacement: Decodable {
+            let f: Int
+            let b: Int
+            let s: String
+        }
+        struct LegacyPlacement: Decodable {
             let footnoteIndex: Int
             let blockIndex: Int
             let anchorSnippet: String
         }
-        let placements: [Placement]?
+        let p: [CompactPlacement]?
+        let placements: [LegacyPlacement]?
     }
 
     private static let anchorPlacementSystemPrompt = """
-    你是中文学术书脚注精准定位器。OCR 漏掉了正文里极小的上标数字，请根据注释内容与正文语境，判断每条未定位脚注最应该插入在正文哪个段落的哪几个字之后。
-    【输出铁律】
-    - 仅输出单个合法 JSON 对象：{"placements":[{"footnoteIndex":1,"blockIndex":2,"anchorSnippet":"原文连续4至12个字"}]}
-    - anchorSnippet 必须是目标段落中**逐字原样出现**的连续 4–12 个字符（通常到句末标点、引文右引号、书名号或专有名词末尾），脚注上标将被精确插在 anchorSnippet 的紧后面。
-    - 如果确实无法确定某条脚注的归属，不要编造，跳过该条即可。
+    你是学术书脚注极简定位器。输入含若干未定位脚注 F1..Fk，每条仅附同页 2–3 段候选正文 B1..Bm。
+    仅输出单个紧凑 JSON：{"p":[{"f":1,"b":2,"s":"原文4至10字"}]}
+    规则：s 必须是对应候选段中逐字原样出现的连续 4–10 个字符（通常到句末标点、引文引号、书名号或人名末尾），上标将插在 s 紧后面；无法确定则跳过。
     """
 
-    /// 对一章中「有注释正文但 OCR 漏掉上标锚点」的少数脚注，按页聚焦调用 AI 语义定位并精确插入到对应句尾/词尾，再从 1 重排号
+    /// 对一章中「有注释正文但 OCR 漏掉上标锚点」的少数脚注：
+    /// 1) 先用 0 Token 本地词面/书名/引文精准匹配直接锚定
+    /// 2) 仅对剩余未定位的孤儿脚注，每条仅取同页最相关的 2–3 段正文（截断至 ≤220 字），每 10 条打包一次发给 AI，省 85%+ Token！
     static func locateMissingAnchorsWithAI(
         in chapter: BookChapter,
         config: GeminiAPIConfig
     ) async -> (chapter: BookChapter, anchoredCount: Int, usage: AITokenUsage) {
+        guard config.enableFootnoteExtraction else {
+            return (chapter, 0, AITokenUsage())
+        }
         let initial = renumberChapter(chapter)
-        guard !initial.unanchoredFootnoteIDs.isEmpty, config.hasTextKey else {
+        guard !initial.unanchoredFootnoteIDs.isEmpty else {
             return (initial.chapter, 0, AITokenUsage())
         }
 
@@ -415,89 +453,203 @@ enum FootnoteEngine {
             return (working, 0, AITokenUsage())
         }
 
-        // Group unanchored footnotes by sourcePage (or 0 if legacy nil) so we only send relevant paragraphs!
-        let groupedByPage = Dictionary(grouping: unanchoredFns) { $0.sourcePage ?? 0 }
         var totalAnchored = 0
-        var totalUsage = AITokenUsage()
+        var stillUnanchored: [FootnoteItem] = []
 
-        for page in groupedByPage.keys.sorted() {
-            guard let pageFns = groupedByPage[page], !pageFns.isEmpty else { continue }
-
-            // Collect candidate body blocks on this page (and ±1 adjacent page for cross-page stitched paragraphs)
-            var candidateIndices: [Int] = []
-            if page > 0 {
-                candidateIndices = working.blocks.indices.filter { idx in
-                    let b = working.blocks[idx]
-                    guard b.kind == .paragraph || b.kind.isKaiti else { return false }
-                    return abs(b.sourcePage - page) <= 1
+        // Step 1: Fast 0-Token Local Rescue (exact book title 《...》 / unique quoted term / unique author surname on same page)
+        for fn in unanchoredFns {
+            let page = fn.sourcePage ?? 0
+            let candidates = selectCandidateBlocksForFootnote(fn: fn, page: page, in: working.blocks, maxCount: 3)
+            if let localMatch = tryLocalZeroTokenAnchor(fn: fn, candidateIndices: candidates, blocks: working.blocks) {
+                let token = "[[fn:\(fn.marker)]]"
+                if let range = working.blocks[localMatch.blockIdx].text.range(of: localMatch.snippet) {
+                    working.blocks[localMatch.blockIdx].text.insert(contentsOf: token, at: range.upperBound)
+                    totalAnchored += 1
+                    continue
                 }
             }
-            if candidateIndices.isEmpty {
-                // Legacy archive without sourcePage: limit to first 24 text blocks to stay ultra-lightweight
-                candidateIndices = Array(working.blocks.indices.filter {
-                    working.blocks[$0].kind == .paragraph || working.blocks[$0].kind.isKaiti
-                }.prefix(24))
-            }
-            guard !candidateIndices.isEmpty else { continue }
+            stillUnanchored.append(fn)
+        }
 
-            let blockLines = candidateIndices.enumerated().map { (pos, realIdx) in
-                "[\(pos + 1)] \(working.blocks[realIdx].text)"
-            }.joined(separator: "\n")
+        // Step 2: Batched Ultra-Compact AI Call (up to 10 orphan footnotes per single LLM request, ONLY 2-3 nearby paragraphs each!)
+        var totalUsage = AITokenUsage()
+        if !stillUnanchored.isEmpty && config.hasTextKey {
+            let maxFnsPerCall = 10
+            var offset = 0
+            while offset < stillUnanchored.count {
+                if Task.isCancelled { break }
+                let slice = Array(stillUnanchored[offset..<min(stillUnanchored.count, offset + maxFnsPerCall)])
+                offset += maxFnsPerCall
 
-            let fnLines = pageFns.enumerated().map { (pos, fn) in
-                "(\(pos + 1)) \(fn.text)"
-            }.joined(separator: "\n")
+                // Collect compact candidate blocks per footnote (deduplicated across the batch)
+                var uniqueBlockIndices: [Int] = []
+                var blockIndexToLocalID: [Int: Int] = [:]
+                var fnEntries: [(fnPos: Int, fn: FootnoteItem, candIDs: [Int])] = []
 
-            let userPrompt = """
-            以下是第 \(page > 0 ? "\(page)" : "本章") 页的正文段落（编号 [1]..[\(candidateIndices.count)]）：
-            \(blockLines)
-
-            以下是该页被 OCR 漏掉正文上标锚点的页底脚注（编号 (1)..(\(pageFns.count))）：
-            \(fnLines)
-
-            请为每条脚注找出最准确的插入段落编号 blockIndex 和紧邻插入点之前的原文片段 anchorSnippet（4–12 字），仅输出 JSON。
-            """
-
-            do {
-                let (rawJSON, usage) = try await GeminiAIService.callLLM(
-                    config: config,
-                    systemPrompt: anchorPlacementSystemPrompt,
-                    userPrompt: userPrompt,
-                    expectJSON: true,
-                    timeoutSeconds: 90
-                )
-                totalUsage.promptTokens += usage.promptTokens
-                totalUsage.cacheHitTokens += usage.cacheHitTokens
-                totalUsage.completionTokens += usage.completionTokens
-
-                if let parsed = parseAnchorPlacementJSON(rawJSON) {
-                    for p in parsed.placements ?? [] {
-                        let fPos = p.footnoteIndex - 1
-                        let bPos = p.blockIndex - 1
-                        let snippet = p.anchorSnippet.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard fPos >= 0 && fPos < pageFns.count,
-                              bPos >= 0 && bPos < candidateIndices.count,
-                              !snippet.isEmpty else { continue }
-
-                        let fn = pageFns[fPos]
-                        let realBlockIdx = candidateIndices[bPos]
-                        let token = "[[fn:\(fn.marker)]]"
-
-                        // Insert right after exact verbatim snippet inside the target paragraph
-                        if let range = working.blocks[realBlockIdx].text.range(of: snippet) {
-                            working.blocks[realBlockIdx].text.insert(contentsOf: token, at: range.upperBound)
-                            totalAnchored += 1
+                for (pos, fn) in slice.enumerated() {
+                    let page = fn.sourcePage ?? 0
+                    let cands = selectCandidateBlocksForFootnote(fn: fn, page: page, in: working.blocks, maxCount: 3)
+                    guard !cands.isEmpty else { continue }
+                    var localIDs: [Int] = []
+                    for realIdx in cands {
+                        if let existing = blockIndexToLocalID[realIdx] {
+                            localIDs.append(existing)
+                        } else {
+                            let newID = uniqueBlockIndices.count + 1
+                            uniqueBlockIndices.append(realIdx)
+                            blockIndexToLocalID[realIdx] = newID
+                            localIDs.append(newID)
                         }
                     }
+                    fnEntries.append((pos + 1, fn, localIDs))
                 }
-            } catch {
-                // Non-fatal: keep unanchored footnote intact in chapter list
-                continue
+                guard !fnEntries.isEmpty && !uniqueBlockIndices.isEmpty else { continue }
+
+                let blockLines = uniqueBlockIndices.enumerated().map { (i, realIdx) in
+                    let compactText = compactParagraphForFootnoteAI(working.blocks[realIdx].text, maxChars: 220)
+                    return "B\(i + 1): \(compactText)"
+                }.joined(separator: "\n")
+
+                let fnLines = fnEntries.map { entry in
+                    let candList = entry.candIDs.map { "B\($0)" }.joined(separator: ",")
+                    let compactFn = entry.fn.text.count > 120 ? String(entry.fn.text.prefix(120)) + "…" : entry.fn.text
+                    return "F\(entry.fnPos) [候选:\(candList)]: \(compactFn)"
+                }.joined(separator: "\n")
+
+                let userPrompt = "正文候选段：\n\(blockLines)\n\n待定位脚注：\n\(fnLines)\n\n仅输出 JSON。"
+
+                do {
+                    let (rawJSON, usage) = try await GeminiAIService.callLLM(
+                        config: config,
+                        systemPrompt: anchorPlacementSystemPrompt,
+                        userPrompt: userPrompt,
+                        expectJSON: true,
+                        timeoutSeconds: 90
+                    )
+                    totalUsage.promptTokens += usage.promptTokens
+                    totalUsage.cacheHitTokens += usage.cacheHitTokens
+                    totalUsage.completionTokens += usage.completionTokens
+
+                    if let parsed = parseAnchorPlacementJSON(rawJSON) {
+                        var pairs: [(fIdx: Int, bIdx: Int, snippet: String)] = []
+                        if let compact = parsed.p {
+                            pairs = compact.map { ($0.f, $0.b, $0.s) }
+                        } else if let legacy = parsed.placements {
+                            pairs = legacy.map { ($0.footnoteIndex, $0.blockIndex, $0.anchorSnippet) }
+                        }
+
+                        for item in pairs {
+                            let fPos = item.fIdx - 1
+                            let bPos = item.bIdx - 1
+                            let snippet = item.snippet.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard fPos >= 0 && fPos < slice.count,
+                                  bPos >= 0 && bPos < uniqueBlockIndices.count,
+                                  !snippet.isEmpty else { continue }
+
+                            let fn = slice[fPos]
+                            let realBlockIdx = uniqueBlockIndices[bPos]
+                            let token = "[[fn:\(fn.marker)]]"
+                            if !working.blocks[realBlockIdx].text.contains(token),
+                               let range = working.blocks[realBlockIdx].text.range(of: snippet) {
+                                working.blocks[realBlockIdx].text.insert(contentsOf: token, at: range.upperBound)
+                                totalAnchored += 1
+                            }
+                        }
+                    }
+                } catch {
+                    continue
+                }
             }
         }
 
         let finalRenumbered = renumberChapter(working).chapter
         return (finalRenumbered, totalAnchored, totalUsage)
+    }
+
+    /// 仅选取与该孤儿脚注同页（或无同页时取 ±1 页）且相关性最高的 2–3 段候选正文
+    private static func selectCandidateBlocksForFootnote(
+        fn: FootnoteItem,
+        page: Int,
+        in blocks: [ContentBlock],
+        maxCount: Int
+    ) -> [Int] {
+        var pool: [Int] = []
+        if page > 0 {
+            pool = blocks.indices.filter { idx in
+                let b = blocks[idx]
+                return (b.kind == .paragraph || b.kind.isKaiti) && b.sourcePage == page
+            }
+            if pool.isEmpty {
+                pool = blocks.indices.filter { idx in
+                    let b = blocks[idx]
+                    return (b.kind == .paragraph || b.kind.isKaiti) && abs(b.sourcePage - page) <= 1
+                }
+            }
+        }
+        if pool.isEmpty {
+            pool = Array(blocks.indices.filter { blocks[$0].kind == .paragraph || blocks[$0].kind.isKaiti }.prefix(6))
+        }
+        guard pool.count > maxCount else { return pool }
+
+        // Score by lexical cue overlap (book titles 《...》, quoted terms, 2-4 char keywords) and prefer top 2-3
+        let cues = extractFootnoteKeywords(fn.text)
+        let scored = pool.map { idx -> (idx: Int, score: Int) in
+            let text = blocks[idx].text
+            var sc = 0
+            for cue in cues where text.contains(cue) {
+                sc += (cue.hasPrefix("《") ? 5 : 2)
+            }
+            return (idx, sc)
+        }
+        let sorted = scored.sorted { a, b in
+            if a.score != b.score { return a.score > b.score }
+            return a.idx < b.idx
+        }
+        return sorted.prefix(maxCount).map(\.idx).sorted()
+    }
+
+    private static func extractFootnoteKeywords(_ fnText: String) -> [String] {
+        var cues: [String] = []
+        // Extract 《book titles》 and “quoted phrases”
+        for pat in [#"《([^》]{2,18})》"#, #"“([^”]{2,18})”"#, #"「([^」]{2,18})」"#] {
+            if let rx = try? NSRegularExpression(pattern: pat) {
+                for m in rx.matches(in: fnText, range: NSRange(fnText.startIndex..., in: fnText)) {
+                    if let rFull = Range(m.range, in: fnText) { cues.append(String(fnText[rFull])) }
+                    if let rInner = Range(m.range(at: 1), in: fnText) { cues.append(String(fnText[rInner])) }
+                }
+            }
+        }
+        // Extract capitalized English words (>= 4 chars, e.g., author surnames)
+        if let rx = try? NSRegularExpression(pattern: #"\b[A-Z][a-z]{3,16}\b"#) {
+            for m in rx.matches(in: fnText, range: NSRange(fnText.startIndex..., in: fnText)).prefix(6) {
+                if let r = Range(m.range, in: fnText) { cues.append(String(fnText[r])) }
+            }
+        }
+        return cues
+    }
+
+    /// 0-Token 本地精准锚定：若脚注中的《书名》或引号词在同页候选段中仅唯一出现一次，直接锚定到其末尾
+    private static func tryLocalZeroTokenAnchor(
+        fn: FootnoteItem,
+        candidateIndices: [Int],
+        blocks: [ContentBlock]
+    ) -> (blockIdx: Int, snippet: String)? {
+        let cues = extractFootnoteKeywords(fn.text).filter { $0.hasPrefix("《") || $0.hasPrefix("“") || $0.hasPrefix("「") }
+        for cue in cues {
+            let matchingBlocks = candidateIndices.filter { blocks[$0].text.contains(cue) }
+            if matchingBlocks.count == 1 {
+                return (matchingBlocks[0], cue)
+            }
+        }
+        return nil
+    }
+
+    private static func compactParagraphForFootnoteAI(_ text: String, maxChars: Int) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > maxChars else { return trimmed }
+        let headLen = Int(Double(maxChars) * 0.58)
+        let tailLen = maxChars - headLen - 1
+        return String(trimmed.prefix(headLen)) + "…" + String(trimmed.suffix(max(20, tailLen)))
     }
 
     /// 找出本章目前尚未在正文中找到锚点的脚注 ID 集合（用于 UI 高亮与统计）

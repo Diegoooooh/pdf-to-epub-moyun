@@ -192,7 +192,8 @@ extension GeminiAIService {
                                         return copy
                                     }
                                     let (noHeaders, removedHF) = TextFidelityEngine.removeRepeatingPageHeadersFooters(preCleaned)
-                                    let (stitched, mergedBreaks) = TextFidelityEngine.stitchBrokenParagraphs(noHeaders)
+                                    let (enNormalized, _) = TextFidelityEngine.normalizeEnglishBookBlocks(noHeaders)
+                                    let (stitched, mergedBreaks) = TextFidelityEngine.stitchBrokenParagraphs(enNormalized)
                                     preCleaned = stitched
                                     let chunk = OCRProducedChunk(
                                         chunkIndex: chunkIdx,
@@ -273,18 +274,20 @@ extension GeminiAIService {
             }
         }
 
-        // Consumer (Stage 2: Coalesced 25-Page Mega-Batching in Minimal Mode for Ultra-Low Token + High Cache Hit Rate!)
+        // Consumer (Stage 2: Strictly Ordered Contiguous 10-15 Page Window Batching — NEVER scrambles order!)
         var warmupDone = false
         var lastChunkTailText: String? = nil
         let shouldCoalesceMinimal = useTextPolishStage && (config.textPolishTokenMode == .minimalStructure)
-        let targetMegaBatchPages = 25
-        var pendingMegaChunks: [OCRProducedChunk] = []
-        var pendingMegaPages = 0
+        let targetOrderedBatchPages = 12
+        var readyChunksByIndex: [Int: OCRProducedChunk] = [:]
+        var nextPendingCursor = 0
+        var orderedPendingChunks: [OCRProducedChunk] = []
+        var orderedPendingPages = 0
 
         await withTaskGroup(of: Void.self) { group in
             var inFlight = 0
 
-            func dispatchMegaBatch(_ chunksToRun: [OCRProducedChunk]) async {
+            func dispatchOrderedBatch(_ chunksToRun: [OCRProducedChunk]) async {
                 guard !chunksToRun.isEmpty else { return }
                 let ordered = chunksToRun.sorted { $0.chunkIndex < $1.chunkIndex }
                 if !warmupDone {
@@ -316,27 +319,27 @@ extension GeminiAIService {
                 }
             }
 
-            for await ocrChunk in stream {
-                if await coordinator.hasError() || Task.isCancelled { break }
-
+            func processOrderedChunk(_ ocrChunk: OCRProducedChunk) async {
                 let ctxBefore = lastChunkTailText
                 lastChunkTailText = ocrChunk.blocks
                     .last(where: { $0.kind != .image && $0.kind != .table && $0.kind != .divider })?
                     .text
 
                 if !useTextPolishStage {
+                    let finalBlocks = config.enableFootnoteExtraction ? ocrChunk.blocks : FootnoteEngine.stripAllFootnotes(from: ocrChunk.blocks)
+                    let finalFns = config.enableFootnoteExtraction ? ocrChunk.footnotes : []
                     let out = DualChunkOutput(
                         chunkIndex: ocrChunk.chunkIndex,
-                        blocks: ocrChunk.blocks,
-                        chapterSplits: extractChapterSplitsFromOCRBlocks(ocrChunk.blocks),
+                        blocks: finalBlocks,
+                        chapterSplits: extractChapterSplitsFromOCRBlocks(finalBlocks),
                         footnotes: [:],
-                        rawFootnotes: ocrChunk.footnotes,
+                        rawFootnotes: finalFns,
                         fidelityIssues: [],
                         textPages: ocrChunk.textPages,
                         ocrPages: ocrChunk.ocrPages
                     )
                     await coordinator.recordCompletedChunk(out, addUsage: ocrChunk.ocrUsage)
-                    let chars = ocrChunk.blocks.reduce(0) { $0 + $1.text.count }
+                    let chars = finalBlocks.reduce(0) { $0 + $1.text.count }
                     onEvent(.batchSucceeded(
                         batchIndex: ocrChunk.chunkIndex,
                         totalBatches: totalChunks,
@@ -344,26 +347,26 @@ extension GeminiAIService {
                         addedChars: chars,
                         newChapters: out.chapterSplits.count,
                         removedClutter: 0,
-                        kaitiAdded: ocrChunk.blocks.filter(\.kind.isKaiti).count,
-                        footnotesAdded: ocrChunk.footnotes.count,
+                        kaitiAdded: finalBlocks.filter(\.kind.isKaiti).count,
+                        footnotesAdded: finalFns.count,
                         fixesApplied: 0,
                         mergesApplied: 0,
                         chapterTitles: [],
                         usage: ocrChunk.ocrUsage
                     ))
-                    continue
+                    return
                 }
 
                 if shouldCoalesceMinimal {
-                    pendingMegaChunks.append(ocrChunk)
-                    pendingMegaPages += max(1, ocrChunk.pageEnd - ocrChunk.pageStart + 1)
-                    if pendingMegaPages >= targetMegaBatchPages {
-                        let batch = pendingMegaChunks
-                        pendingMegaChunks = []
-                        pendingMegaPages = 0
-                        await dispatchMegaBatch(batch)
+                    orderedPendingChunks.append(ocrChunk)
+                    orderedPendingPages += max(1, ocrChunk.pageEnd - ocrChunk.pageStart + 1)
+                    if orderedPendingPages >= targetOrderedBatchPages {
+                        let batch = orderedPendingChunks
+                        orderedPendingChunks = []
+                        orderedPendingPages = 0
+                        await dispatchOrderedBatch(batch)
                     }
-                    continue
+                    return
                 }
 
                 if !warmupDone {
@@ -397,11 +400,33 @@ extension GeminiAIService {
                 }
             }
 
+            // Reorder buffer: hold out-of-order concurrent OCR chunks until earlier pages arrive, then drain strictly sequentially!
+            for await arrivedChunk in stream {
+                if await coordinator.hasError() || Task.isCancelled { break }
+                readyChunksByIndex[arrivedChunk.chunkIndex] = arrivedChunk
+
+                while nextPendingCursor < pendingChunkIndices.count {
+                    let expectedIdx = pendingChunkIndices[nextPendingCursor]
+                    guard let nextOrdered = readyChunksByIndex.removeValue(forKey: expectedIdx) else { break }
+                    nextPendingCursor += 1
+                    await processOrderedChunk(nextOrdered)
+                }
+            }
+
+            // Drain any remaining buffered chunks in strict ascending chunkIndex order (only if not cancelled/errored)
             let hasErrAtEnd = await coordinator.hasError()
-            if !pendingMegaChunks.isEmpty && !hasErrAtEnd && !Task.isCancelled {
-                let tailBatch = pendingMegaChunks
-                pendingMegaChunks = []
-                await dispatchMegaBatch(tailBatch)
+            if !hasErrAtEnd && !Task.isCancelled {
+                for key in readyChunksByIndex.keys.sorted() {
+                    if let leftover = readyChunksByIndex.removeValue(forKey: key) {
+                        await processOrderedChunk(leftover)
+                    }
+                }
+                if !orderedPendingChunks.isEmpty {
+                    let tailBatch = orderedPendingChunks
+                    orderedPendingChunks = []
+                    orderedPendingPages = 0
+                    await dispatchOrderedBatch(tailBatch)
+                }
             }
 
             while await group.next() != nil {
@@ -426,9 +451,14 @@ extension GeminiAIService {
 
         func flushChapter() {
             guard !currentBlocks.isEmpty || !currentChapterRawFootnotes.isEmpty else { return }
-            let rawCh = BookChapter(title: currentTitle, level: currentLevel, blocks: currentBlocks, footnotes: currentChapterRawFootnotes)
-            let renumbered = FootnoteEngine.renumberChapter(rawCh).chapter
-            chapters.append(renumbered)
+            if config.enableFootnoteExtraction {
+                let rawCh = BookChapter(title: currentTitle, level: currentLevel, blocks: currentBlocks, footnotes: currentChapterRawFootnotes)
+                let renumbered = FootnoteEngine.renumberChapter(rawCh).chapter
+                chapters.append(renumbered)
+            } else {
+                let stripped = FootnoteEngine.stripAllFootnotes(from: currentBlocks)
+                chapters.append(BookChapter(title: currentTitle, level: currentLevel, blocks: stripped, footnotes: []))
+            }
             currentBlocks = []
             currentChapterRawFootnotes = []
         }
@@ -439,12 +469,14 @@ extension GeminiAIService {
             totalOCRPages += item.ocrPages
             allFidelityIssues.append(contentsOf: item.fidelityIssues)
 
-            // Collect all footnotes from this chunk (raw OCR footnotes carry exact sourcePage!)
-            var chunkFootnotes: [FootnoteItem] = item.rawFootnotes
-            for (k, v) in item.footnotes.sorted(by: { $0.key < $1.key }) {
-                let cleanMarker = k.replacingOccurrences(of: #"^(?:b\d+_|c\d+_raw_|orig_)"#, with: "", options: .regularExpression)
-                if !chunkFootnotes.contains(where: { $0.text == v }) {
-                    chunkFootnotes.append(FootnoteItem(marker: cleanMarker, text: v, sourcePage: nil))
+            // Collect all footnotes from this chunk (skipped completely if user turned off "识别脚注")
+            var chunkFootnotes: [FootnoteItem] = config.enableFootnoteExtraction ? item.rawFootnotes : []
+            if config.enableFootnoteExtraction {
+                for (k, v) in item.footnotes.sorted(by: { $0.key < $1.key }) {
+                    let cleanMarker = k.replacingOccurrences(of: #"^(?:b\d+_|c\d+_raw_|orig_)"#, with: "", options: .regularExpression)
+                    if !chunkFootnotes.contains(where: { $0.text == v }) {
+                        chunkFootnotes.append(FootnoteItem(marker: cleanMarker, text: v, sourcePage: nil))
+                    }
                 }
             }
 
@@ -480,15 +512,15 @@ extension GeminiAIService {
             chapters[0].title = project.title
         }
 
-        // Targeted AI semantic anchor placement ONLY for footnotes whose superscript was missed by OCR
+        // Targeted ultra-low-token AI semantic anchor placement ONLY when "识别脚注" is enabled AND unanchored footnotes exist
         var finalUsage = totalUsage
-        if useTextPolishStage && !Task.isCancelled {
+        if config.enableFootnoteExtraction && useTextPolishStage && !Task.isCancelled {
             var totalRescued = 0
             for cIdx in chapters.indices {
                 if Task.isCancelled { break }
                 let missingCount = FootnoteEngine.unanchoredFootnoteIDs(in: chapters[cIdx]).count
                 if missingCount > 0 {
-                    onEvent(.info("正在为「\(chapters[cIdx].title)」中 \(missingCount) 条漏扫上标的脚注进行 AI 语义精准定位…"))
+                    onEvent(.info("正在为「\(chapters[cIdx].title)」中 \(missingCount) 条漏锚脚注进行省 Token 精准定位…"))
                     let rescued = await FootnoteEngine.locateMissingAnchorsWithAI(in: chapters[cIdx], config: config)
                     chapters[cIdx] = rescued.chapter
                     totalRescued += rescued.anchoredCount
@@ -500,6 +532,8 @@ extension GeminiAIService {
             if totalRescued > 0 {
                 onEvent(.info("已完成 \(totalRescued) 条漏锚脚注的精准定位，并按章从 1 重新排号。"))
             }
+        } else if !config.enableFootnoteExtraction {
+            onEvent(.info("「识别脚注」已关闭：已跳过脚注排版与 AI 复核，并自动清理正文注码与页底注释。"))
         }
 
         let post = TextFidelityEngine.postProcessChapters(chapters, existingIssues: allFidelityIssues)

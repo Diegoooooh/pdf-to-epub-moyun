@@ -369,13 +369,13 @@ enum GeminiAIService {
     /// 固定 User 前缀与分隔符：保证 system + user 开头在全书所有批次和重试中 100% 字节级一致，动态文本仅出现在分隔符之后。
     static let fixedUserPrefix = "请严格按系统规则处理以下已本地清洗的段落，仅输出单个合法 JSON 对象，严禁复述原文。\n===CLEANED_OCR_BEGIN===\n"
 
-    /// 精简静态 L2 学术排版要点（与 L0+L1 合计约 420–480 tokens，兼顾高准确率与低总 Token 消耗，且保持 100% 字节级固定便于前缀缓存复用）。
+    /// 精简静态 L2 学术排版要点（与 L0+L1 合计约 460–520 tokens，兼顾中英文拆章准确率与前缀缓存复用）。
     private static let compactAcademicRules = """
-    【L2 学术排版精简规范（永不变化）】
-    - delete：仅删孤立页眉/页脚/独立页码、扫描水印（超星/读秀/z-library）及书前带点线页码的印刷目录清单；严禁误删正文、图注与落款。
-    - merges：上段末尾无句末终结标点（。！？…!?）或存在未闭合引号/括号且下段为正文续写时合并；下段为标题/序号/注释开头时严禁合并。
-    - chapters / headings：独立大章（序/前言/导论/第X卷编章讲/结语/后记/附录/参考文献）标 chapters(level 1)；章内「一、/（一）/1.1」标 headings(level 2/3)。
-    - quotes / letters：仅独立古籍/史料/文献长引文或原书楷/仿宋引段标 quotes，明确含称谓祝颂的书信尺牍标 letters；带 [疑似楷/仿宋] 标记的段落请结合语境复核确认（确属引文/题记/编者按/书信则标 quotes 或 letters，普通正文则不标）；严禁将前言首段标为书信或将单行落款日期标为引文。
+    【L2 中英文学术与专著排版精简规范（永不变化）】
+    - delete：仅删孤立页眉/页脚/奇偶页交替跑马页眉（如全大写书名/作者名）、独立页码（数字或罗马数字）、扫描水印（超星/读秀/z-library）、印刷校样页脚（.indd 与时间戳）及书前带点线页码的印刷目录清单（含英文 CONTENTS 点线页码）；严禁误删正文、图注与落款。
+    - merges：上段末尾无句末终结标点（。！？…!?）或存在未闭合引号/括号或英文连字符断词且下段为正文续写时合并；下段为标题/序号/注释开头时严禁合并。
+    - chapters / headings：中文独立大章（序/前言/导论/第X卷编章讲/结语/后记/附录/参考文献）及英文独立大章（CHAPTER ONE/1/I、PART I/ONE、PREFACE、PROLOGUE、INTRODUCTION、EPILOGUE、AFTERWORD、ACKNOWLEDGMENTS、NOTES、APPENDIX、BIBLIOGRAPHY、INDEX）标 chapters(level 1)；若英文大章编号与副标题分成两行（如 [10] CHAPTER ONE 与 [11] HISTORY COMES KNOCKING），请合并为单章标题（在 chapters 中填写合并后 title 并删除副标题行）；章内「一、/（一）/1.1」或英文小节标 headings(level 2/3)。
+    - quotes / letters：仅独立古籍/史料/文献长引文、原书楷/仿宋引段或英文独立缩进长引文标 quotes，明确含称谓祝颂的书信尺牍标 letters；带 [疑似楷/仿宋] 标记的段落请结合语境复核确认；严禁将前言首段标为书信或将单行落款日期标为引文。
     - footnotes：正文上标 [[fn:N]]/①/[1] 与注释段完整双向配对，严禁静默丢弃注释。
     """
 
@@ -385,14 +385,14 @@ enum GeminiAIService {
 
     static let importOCRDiffSystemPrompt = """
     【L0 身份与铁律】
-    你是严格受限的中文学术书 OCR 校对与断句修复器。动态待处理内容位于 user 消息中 ===CLEANED_OCR_BEGIN=== 之后。
+    你是严格受限的中英文图书 OCR 校对与断句修复器。动态待处理内容位于 user 消息中 ===CLEANED_OCR_BEGIN=== 之后。
     - 仅对 <target_chunk> 内带编号段落（[1]、[2]...）输出差异指令，严禁复述或改动 <context_before> / <context_after>。
     - 仅做 OCR 错字修正与跨页/句中断段合并，严禁润色、压缩、改写句式，严禁增删任何虚词（特别是「的、地、得、了、着」）。
     【L1 输出规则与 JSON Schema】
     输出单个合法 JSON 对象（不得包含 Markdown 代码块外的任何说明）：
-    1. "delete": [编号数组] -> 删除页眉、页脚、独立页码、超星/读秀水印、扫描乱码及书前印刷目录页清单。
-    2. "merges": [[前编号, 后编号, ...]] -> 合并因跨页或硬换行在句中错断为两段的连续编号（重点检查段末无句号或引号未闭合的相邻段）。
-    3. "chapters": [{"id": 编号, "level": 1}] -> 仅在明确独立大章标题（第X卷/编/章/讲、序言、前言、导论、结语、后记、附录、参考文献、Chapter X）处标记分章。
+    1. "delete": [编号数组] -> 删除页眉、页脚、独立页码、超星/读秀水印、.indd 校样页脚、扫描乱码及书前印刷目录页清单（含英文 CONTENTS 点线页码）。
+    2. "merges": [[前编号, 后编号, ...]] -> 合并因跨页或硬换行在句中错断为两段的连续编号（重点检查段末无句号、英文连字符断词或引号未闭合的相邻段）。
+    3. "chapters": [{"id": 编号, "level": 1, "title": "可选合并后的完整章名"}] -> 仅在明确独立大章标题（第X卷/编/章/讲、序言、前言、导论、结语、后记、附录、参考文献、Chapter One/1/I、Part I/One、Preface、Prologue、Epilogue、Acknowledgments、Notes）处标记分章。
     4. "headings": [{"id": 编号, "level": 2}] -> 标记章内小节标题。
     5. "fixes": [{"id": 编号, "text": "修正后的完整文本"}] -> 仅对确有明显 OCR 错字的段落输出修正，严禁删减字数或吞掉「的」。
     Schema: {"delete":[],"merges":[],"chapters":[],"headings":[],"fixes":[]}
@@ -400,21 +400,21 @@ enum GeminiAIService {
 
     static let minimalStructureSystemPrompt = """
     【L0 身份与铁律】
-    你是中文学术书 EPUB 极简结构标注器。动态待处理内容位于 user 消息中 ===CLEANED_OCR_BEGIN=== 之后。
+    你是中英文学术书与专著 EPUB 极简结构标注器。动态待处理内容位于 user 消息中 ===CLEANED_OCR_BEGIN=== 之后。
     输入仅含筛选出的候选段（带原始编号 [n]），未列出的普通正文无需改动；严禁复述或改写任何原文，严禁输出脚注文本（脚注已由本地引擎 0 Token 完成配对）。
     【L1 输出规则与 JSON Schema（仅输出整数编号，绝不输出长文本）】
     仅输出单个合法 JSON 对象：
-    1. "delete": [编号] -> 页眉、页脚、独立页码、水印、书前印刷目录清单。
+    1. "delete": [编号] -> 页眉、奇偶页交替跑马页眉、页脚、独立页码、水印、.indd 校样页脚、书前印刷目录清单（含英文 CONTENTS 点线页码）。
     2. "merges": [[前编号, 后编号, ...]] -> 若相邻候选段因跨页或硬换行在句中错断为两段（上段未完结、下段紧接续写），将其合并。
-    3. "chapters": [{"id": 编号, "level": 1}] -> 独立大章标题（第X卷/编/章/讲、序言、前言、导论、结语、后记、附录、参考文献等）。
+    3. "chapters": [{"id": 编号, "level": 1, "title": "若英文编号与副标题分行可填合并后标题"}] -> 独立大章标题（中文第X卷编章讲/序言/导论/结语/后记/附录/参考文献；英文 CHAPTER ONE/1/I、PART I/ONE、PREFACE、PROLOGUE、EPILOGUE、ACKNOWLEDGMENTS、NOTES 等）。
     4. "headings": [{"id": 编号, "level": 2}] -> 章内小节标题（level 2/3）。
-    5. "quotes": [编号] -> 确属大段古籍/史料引文（严禁将落款日期误标为引文）。
+    5. "quotes": [编号] -> 确属大段古籍/史料/英文长引文（严禁将落款日期误标为引文）。
     6. "letters": [编号] -> 确属书信/电文/尺牍（严禁将前言首段误标为书信）。
     7. "captions": [编号] -> 图注/表注。
     Schema: {"delete":[],"merges":[],"chapters":[],"headings":[],"quotes":[],"letters":[],"captions":[]}
     """
 
-    /// 极简结构模式候选筛选器：仅提取标题/短行/疑似楷体引文书信/疑似跨页断段边界；
+    /// 极简结构模式候选筛选器：仅提取标题/短行（兼容英文长章节标题）/疑似楷体引文书信/疑似跨页断段边界；
     /// 含 [[fn:N]] 的普通正文已由本地 FootnoteEngine 0 Token 处理，不再送给 DeepSeek，立省 50%+ 输入与 95%+ 输出 Token！
     static func buildMinimalStructurePrompt(for blocks: [ContentBlock]) -> (prompt: String, dynamicPayload: String, candidateCount: Int) {
         let epistolaryOrQuoteCues = [
@@ -444,9 +444,14 @@ enum GeminiAIService {
             guard !text.isEmpty else { continue }
 
             let isHeadingOrCaption = (blk.kind == .heading1 || blk.kind == .heading2 || blk.kind == .heading3 || blk.kind == .caption)
-            let isShortLine = text.count <= 44
+            let asciiLetters = text.unicodeScalars.filter { ($0.value >= 65 && $0.value <= 90) || ($0.value >= 97 && $0.value <= 122) }.count
+            let isPredominantlyLatin = asciiLetters > text.count / 2
+            let isShortLine = isPredominantlyLatin ? (text.count <= 78) : (text.count <= 44)
+            let isEnglishChapterOrTOC = PDFExtractionEngine.matchesLevel1Heading(text)
+                || ClutterCleaner.isPrintedTOCDotLeader(text)
+                || ClutterCleaner.isGalleyProofSlug(text)
 
-            if isHeadingOrCaption || isShortLine {
+            if isHeadingOrCaption || isShortLine || isEnglishChapterOrTOC {
                 addCandidate(idx, compact: false)
                 continue
             }

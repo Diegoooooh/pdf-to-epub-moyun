@@ -827,16 +827,44 @@ struct WelcomeLibraryView: View {
                         }
                     }
 
-                    Button {
-                        vm.openPDFPanel()
-                    } label: {
-                        Label("选择 PDF / EPUB 开始导入", systemImage: "folder.badge.plus")
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .frame(minWidth: 210)
+                    HStack(spacing: 12) {
+                        Button {
+                            vm.openPDFPanel()
+                        } label: {
+                            Label("选择 PDF / EPUB 开始导入", systemImage: "folder.badge.plus")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .frame(minWidth: 204)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.teal)
+                        .controlSize(.large)
+
+                        Toggle(isOn: $vm.geminiConfig.enableFootnoteExtraction) {
+                            Text("识别脚注")
+                                .font(.system(size: 12.5, weight: .medium))
+                        }
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            Capsule()
+                                .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.62))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    vm.geminiConfig.enableFootnoteExtraction ? Color.teal.opacity(0.38) : Color.primary.opacity(0.10),
+                                    lineWidth: 0.9
+                                )
+                        )
+                        .onChange(of: vm.geminiConfig.enableFootnoteExtraction) { _, _ in
+                            vm.geminiConfig.save()
+                        }
+                        .help(vm.geminiConfig.enableFootnoteExtraction
+                              ? "已开启：自动识别并生成 Kindle 弹窗脚注（已启用省 Token 精准复核）"
+                              : "已关闭：跳过脚注排版与 AI 复核，自动删去正文注码与页底注释，仅保留纯净正文")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.teal)
-                    .controlSize(.large)
 
                     Text("支持直接拖拽 .pdf / .epub 文件到窗口任意位置")
                         .font(.caption)

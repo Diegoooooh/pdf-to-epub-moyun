@@ -42,11 +42,26 @@ enum ClutterCleaner {
     )
 
     private static let scanTimestampRegex = try? NSRegularExpression(
-        pattern: #"^\s*(?:19|20)\d{2}[\-/年\.]\d{1,2}[\-/月\.]\d{1,2}(?:日)?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?\s*$"#
+        pattern: #"^\s*(?:(?:19|20)\d{2}[\-/年\.]\d{1,2}[\-/月\.]\d{1,2}(?:日)?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?|\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}\s*(?:AM|PM)?)\s*$"#,
+        options: [.caseInsensitive]
+    )
+
+    private static let galleyProofSlugRegex = try? NSRegularExpression(
+        pattern: #"(?:\.indd\b|\.qxd\b|_int_\d+P|\b\d{13}_[A-Za-z0-9_]+\.indd|\b\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}\s*(?:AM|PM)\b)"#,
+        options: [.caseInsensitive]
+    )
+
+    private static let printedTOCDotLeaderRegex = try? NSRegularExpression(
+        pattern: #"^.{2,75}(?:\s*[\.·•…]{3,}\s*|\s+\.{1,2}\s*)(?:\d{1,4}|[ivxlcdm]{1,6})\s*$"#,
+        options: [.caseInsensitive]
+    )
+
+    private static let ancientCenterFoldRegex = try? NSRegularExpression(
+        pattern: #"^(?:卷[之第]?[一二三四五六七八九十百千万\d]{1,4}\s*(?:[一二三四五六七八九十百\d]{1,4}[页頁叶葉]?)?|[一二三四五六七八九十百\d]{1,4}[页頁叶葉]|四部丛刊|四庫全書|四库全书|景印文渊阁|影印文淵閣|续修四库全书)$"#
     )
 
     private static let standalonePageNumRegex = try? NSRegularExpression(
-        pattern: #"^[\-\—\–·•\[\(\s•·]*(?:第\s*)?(?:\d{1,4}|[ivxlcdmIVXLCDM]{1,6}|[一二三四五六七八九十百零〇]{1,5})(?:\s*[页頁Pp\.])?[\-\—\–·•\]\)\s]*$"#
+        pattern: #"^[\-\—\–·•\[\(\s•·]*(?:第\s*)?(?:\d{1,4}|[ivxlcdmIVXLCDM]{1,6}|[一二三四五六七八九十百零〇]{1,5})(?:\s*[页頁叶葉Pp\.])?[\-\—\–·•\]\)\s]*$"#
     )
 
     // MARK: - Import-Time Automatic Cleaning
@@ -63,11 +78,31 @@ enum ClutterCleaner {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// 判断一行是否在导入阶段就应直接丢弃（高置信度扫描水印/纯符号黑边噪点）
+    static func isGalleyProofSlug(_ text: String) -> Bool {
+        guard let rx = galleyProofSlugRegex else { return false }
+        return rx.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    static func isPrintedTOCDotLeader(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count >= 6 && t.count <= 110, let rx = printedTOCDotLeaderRegex else { return false }
+        return rx.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) != nil
+    }
+
+    static func isAncientCenterFoldNoise(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty && t.count <= 16, let rx = ancientCenterFoldRegex else { return false }
+        return rx.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) != nil
+    }
+
+    /// 判断一行是否在导入阶段就应直接丢弃（高置信度扫描水印/校样页脚/纯符号黑边噪点）
     static func shouldDropLineOnImport(_ rawText: String) -> Bool {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return true }
-        if text.count <= 80 && matchesWatermark(text) != nil {
+        if text.count <= 90 && matchesWatermark(text) != nil {
+            return true
+        }
+        if text.count <= 120 && isGalleyProofSlug(text) {
             return true
         }
         if isPureSymbolOrEdgeNoise(text) {

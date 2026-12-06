@@ -68,14 +68,24 @@ enum TextFidelityEngine {
 
         var edgeFreq: [String: Set<Int>] = [:]
         for (page, idxs) in pagesByNum {
-            for edgeIdx in [idxs.first, idxs.last].compactMap({ $0 }) {
+            // Inspect top-2 and bottom-2 blocks on each page (catches alternating headers + page-number + galley proof slugs)
+            var edgeIndices: [Int] = []
+            if let f = idxs.first { edgeIndices.append(f) }
+            if idxs.count >= 2 { edgeIndices.append(idxs[1]) }
+            if let l = idxs.last, !edgeIndices.contains(l) { edgeIndices.append(l) }
+            if idxs.count >= 2 {
+                let secondLast = idxs[idxs.count - 2]
+                if !edgeIndices.contains(secondLast) { edgeIndices.append(secondLast) }
+            }
+            for edgeIdx in edgeIndices {
                 let norm = normalizeHeaderCandidate(blocks[edgeIdx].text)
-                if !norm.isEmpty && norm.count <= 32 {
+                if !norm.isEmpty && norm.count <= 48 {
                     edgeFreq[norm, default: []].insert(page)
                 }
             }
         }
-        let repeatingHeaders = Set(edgeFreq.filter { $0.value.count >= 3 }.keys)
+        // Threshold >= 2 catches alternating odd/even English running headers (e.g. "PROMISE ME, AMERICA" / "JOE BIDEN")
+        let repeatingHeaders = Set(edgeFreq.filter { $0.value.count >= 2 && $0.key.count <= 42 }.keys)
 
         var kept: [ContentBlock] = []
         var removed = 0
@@ -85,10 +95,19 @@ enum TextFidelityEngine {
                 continue
             }
             let trimmed = blk.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let isEdge = (pagesByNum[blk.sourcePage]?.first == i) || (pagesByNum[blk.sourcePage]?.last == i)
+            if ClutterCleaner.isGalleyProofSlug(trimmed) || ClutterCleaner.isAncientCenterFoldNoise(trimmed) {
+                removed += 1
+                continue
+            }
+            let pageIdxs = pagesByNum[blk.sourcePage] ?? []
+            let isEdge = (pageIdxs.first == i)
+                || (pageIdxs.last == i)
+                || (pageIdxs.count >= 2 && pageIdxs[1] == i)
+                || (pageIdxs.count >= 2 && pageIdxs[pageIdxs.count - 2] == i)
             if isEdge {
                 let norm = normalizeHeaderCandidate(trimmed)
-                if repeatingHeaders.contains(norm) || isStandalonePageNumberLine(trimmed) {
+                if (repeatingHeaders.contains(norm) && !PDFExtractionEngine.matchesLevel1Heading(trimmed))
+                    || isStandalonePageNumberLine(trimmed) {
                     removed += 1
                     continue
                 }
@@ -104,12 +123,13 @@ enum TextFidelityEngine {
             .replacingOccurrences(of: #"^[\d·•\-—\s]+"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"[\d·•\-—\s]+$"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
     }
 
     private static func isStandalonePageNumberLine(_ text: String) -> Bool {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty && t.count <= 16 else { return false }
-        return t.range(of: #"^(?:[-—·•\s]*\d{1,4}[-—·•\s]*|第\s*\d{1,4}\s*页|[Pp]\.?\s*\d{1,4})$"#, options: .regularExpression) != nil
+        return t.range(of: #"^(?:[-—·•\s]*\d{1,4}[-—·•\s]*|[-—·•\s]*[ivxlcdmIVXLCDM]{1,6}[-—·•\s]*|第\s*\d{1,4}\s*页|[Pp]\.?\s*\d{1,4})$"#, options: .regularExpression) != nil
     }
 
     // MARK: - 0b. Deterministic Idempotent Cross-Page & Mid-Sentence Paragraph Stitcher
@@ -225,13 +245,14 @@ enum TextFidelityEngine {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if PDFExtractionEngine.matchFootnoteStart(t) != nil { return true }
         if PDFExtractionEngine.looksLikeLetter(t) { return true }
+        if PDFExtractionEngine.matchesLevel1Heading(t) { return true }
         let patterns = [
             #"^第[一二三四五六七八九十百千万\d]+[卷编部章节讲回篇]"#,
             #"^[一二三四五六七八九十]{1,3}、"#,
             #"^[（\(][一二三四五六七八九十\d]{1,3}[）\)]"#,
             #"^\d{1,2}[\.、\s]"#,
             #"^(?:序言|前言|引言|导论|绪论|结语|后记|附录|参考文献|目\s*录|按：|附：|注：)"#,
-            #"^(?:Chapter|Section|Part)\s+\d+"#
+            #"^(?:Chapter|Section|Part|Book)\s+(?:\d+|[IVXLCDM]+|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|Twenty)\b"#
         ]
         for pat in patterns {
             if t.range(of: pat, options: [.regularExpression, .caseInsensitive]) != nil {
@@ -239,6 +260,158 @@ enum TextFidelityEngine {
             }
         }
         return false
+    }
+
+    // MARK: - 0c. English Book Normalizer (Multi-Line Chapter Merge, Drop-Cap Stitch, TOC Dot-Leader Filter)
+
+    /// 针对英文扫描版/原版图书的确定性本地预处理：
+    /// 1) 过滤印刷版目录页的点线条目（如 `ONE: History Comes Knocking . . . 1`）与 `.indd` 印样信息，防止误拆章
+    /// 2) 合并多行英文大章标题（如 `CHAPTER ONE` + `HISTORY COMES` + `KNOCKING` -> `CHAPTER ONE: HISTORY COMES KNOCKING`）
+    /// 3) 自动缝合英文首字下沉（Drop-Cap，如 `J` + `ANUARY 6, 2021...` -> `JANUARY 6, 2021...`）
+    /// 4) 自动标记独立的英文前后辅文标题（`PREFACE` / `PROLOGUE` / `EPILOGUE` / `ACKNOWLEDGMENTS` / `NOTES` 等）为 `heading1`
+    static func normalizeEnglishBookBlocks(_ blocks: [ContentBlock]) -> (blocks: [ContentBlock], normalizedCount: Int) {
+        guard !blocks.isEmpty else { return (blocks, 0) }
+        var out: [ContentBlock] = []
+        var changes = 0
+        var i = 0
+
+        while i < blocks.count {
+            var cur = blocks[i]
+            if cur.kind == .image || cur.kind == .table || cur.kind == .divider {
+                out.append(cur)
+                i += 1
+                continue
+            }
+
+            let trimmed = cur.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                i += 1
+                continue
+            }
+
+            // 1. Strip galley proof slugs & printed TOC dot-leader lines
+            if ClutterCleaner.isGalleyProofSlug(trimmed) || ClutterCleaner.isPrintedTOCDotLeader(trimmed) {
+                changes += 1
+                i += 1
+                continue
+            }
+
+            // 2. Stitch standalone drop-cap letter (e.g. "J" + "ANUARY 6, 2021, WAS SHAPING UP...") on same page
+            if trimmed.count == 1,
+               let firstCh = trimmed.first,
+               firstCh.isASCII && firstCh.isUppercase,
+               i + 1 < blocks.count,
+               blocks[i + 1].sourcePage == cur.sourcePage,
+               blocks[i + 1].kind == .paragraph {
+                let nextTrim = blocks[i + 1].text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if nextTrim.count >= 8, let nextFirst = nextTrim.first, nextFirst.isASCII && nextFirst.isLetter {
+                    var merged = blocks[i + 1]
+                    merged.text = trimmed + nextTrim
+                    out.append(merged)
+                    changes += 1
+                    i += 2
+                    continue
+                }
+            }
+
+            // 3. Multi-line English chapter opener merger:
+            //    e.g. "CHAPTER ONE" followed on the SAME page by 1-2 short ALL-CAPS / Title-Case subtitle lines ("HISTORY COMES" + "KNOCKING")
+            if isBareEnglishChapterHeader(trimmed) {
+                var titleParts: [String] = []
+                var j = i + 1
+                while j < blocks.count && titleParts.count < 3 {
+                    let cand = blocks[j]
+                    guard cand.sourcePage == cur.sourcePage,
+                          cand.kind != .image && cand.kind != .table && cand.kind != .divider else { break }
+                    let ct = cand.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if isEnglishChapterSubtitleContinuation(ct) {
+                        titleParts.append(ct)
+                        j += 1
+                    } else {
+                        break
+                    }
+                }
+                cur.kind = .heading1
+                if !titleParts.isEmpty {
+                    let subtitle = titleParts.joined(separator: " ")
+                    cur.text = "\(trimmed): \(subtitle)"
+                    changes += 1
+                } else {
+                    cur.text = trimmed
+                }
+                out.append(cur)
+                i = j
+                continue
+            }
+
+            // 4. Promote standalone English front/back matter headings (PREFACE, EPILOGUE, ACKNOWLEDGMENTS, NOTES, etc.)
+            if cur.kind == .paragraph && trimmed.count <= 64 && PDFExtractionEngine.matchesLevel1Heading(trimmed) {
+                // If followed by a short subtitle line on the same page (e.g. EPILOGUE + THE POWER OF OUR EXAMPLE), merge it!
+                var j = i + 1
+                var subParts: [String] = []
+                if isStandaloneEnglishMatterKeyword(trimmed) {
+                    while j < blocks.count && subParts.count < 2 {
+                        let cand = blocks[j]
+                        guard cand.sourcePage == cur.sourcePage,
+                              cand.kind != .image && cand.kind != .table && cand.kind != .divider else { break }
+                        let ct = cand.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if isEnglishChapterSubtitleContinuation(ct) {
+                            subParts.append(ct)
+                            j += 1
+                        } else {
+                            break
+                        }
+                    }
+                }
+                cur.kind = .heading1
+                if !subParts.isEmpty {
+                    cur.text = "\(trimmed): \(subParts.joined(separator: " "))"
+                }
+                out.append(cur)
+                changes += 1
+                i = j
+                continue
+            }
+
+            out.append(cur)
+            i += 1
+        }
+
+        return (out, changes)
+    }
+
+    private static func isBareEnglishChapterHeader(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count >= 5 && t.count <= 36 else { return false }
+        let pattern = #"^(?:CHAPTER|PART|BOOK)\s+(?:\d{1,3}|[IVXLCDM]{1,7}|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE|THIRTEEN|FOURTEEN|FIFTEEN|SIXTEEN|SEVENTEEN|EIGHTEEN|NINETEEN|TWENTY(?:[\s\-]+(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE))?|THIRTY(?:[\s\-]+(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE))?|FORTY(?:[\s\-]+(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE))?|FIFTY)[\.:]?$"#
+        return t.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private static func isStandaloneEnglishMatterKeyword(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^(?:PREFACE|PROLOGUE|INTRODUCTION|EPILOGUE|AFTERWORD|CONCLUSION|ACKNOWLEDGMENTS|ACKNOWLEDGEMENTS|NOTES|ENDNOTES|APPENDIX|BIBLIOGRAPHY|IMAGE\s+CREDITS|INDEX)$"#
+        return t.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private static func isEnglishChapterSubtitleContinuation(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count >= 2 && t.count <= 48 else { return false }
+        if ClutterCleaner.isGalleyProofSlug(t) || ClutterCleaner.isPrintedTOCDotLeader(t) { return false }
+        if t.hasSuffix(".") || t.hasSuffix("?") || t.hasSuffix("!") { return false }
+        // Reject drop-cap single letter or full body sentence
+        if t.count == 1 { return false }
+        let words = t.split(whereSeparator: { $0.isWhitespace })
+        if words.count > 7 { return false }
+        // Accept ALL-CAPS subtitle lines (e.g. "HISTORY COMES", "KNOCKING", "RAIL FORCE ONE")
+        let letters = t.filter { $0.isASCII && $0.isLetter }
+        guard !letters.isEmpty else { return false }
+        let upperCount = letters.filter { $0.isUppercase }.count
+        if Double(upperCount) / Double(letters.count) >= 0.80 {
+            return true
+        }
+        // Or short Title Case subtitle without terminal punctuation
+        let capitalizedWords = words.filter { $0.first?.isUppercase == true }.count
+        return words.count <= 5 && Double(capitalizedWords) / Double(max(1, words.count)) >= 0.6
     }
 
     static func joinBrokenParagraphTexts(_ a: String, _ b: String) -> String {
@@ -943,8 +1116,11 @@ enum TextFidelityEngine {
             )
             issues.append(contentsOf: dedupIssues)
 
-            // 2b. Deterministically stitch cross-page & mid-sentence broken paragraphs (idempotent)
-            let (stitchedBlocks, _) = stitchBrokenParagraphs(dedupedBlocks)
+            // 2b. English book normalization (multi-line chapter title merge, drop-cap stitch, TOC dot-leader filter)
+            let (enNormalizedBlocks, _) = normalizeEnglishBookBlocks(dedupedBlocks)
+
+            // 2c. Deterministically stitch cross-page & mid-sentence broken paragraphs (idempotent)
+            let (stitchedBlocks, _) = stitchBrokenParagraphs(enNormalizedBlocks)
 
             // 3. Apply Chinese academic high-frequency OCR rule layer to blocks & footnotes
             var finalBlocks = stitchedBlocks

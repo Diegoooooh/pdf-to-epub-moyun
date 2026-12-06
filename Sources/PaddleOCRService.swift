@@ -757,14 +757,21 @@ enum PaddleOCRService {
         guard let text = String(data: data, encoding: .utf8) else {
             throw PaddleError.jobFailed("JSONL 编码解析失败")
         }
-        return await parseJSONLText(text, startPageNum: startPageNum, pdfURL: pdfURL, bypassSystemProxy: config.paddleBypassSystemProxy)
+        return await parseJSONLText(
+            text,
+            startPageNum: startPageNum,
+            pdfURL: pdfURL,
+            bypassSystemProxy: config.paddleBypassSystemProxy,
+            enableFootnotes: config.enableFootnoteExtraction
+        )
     }
 
     static func parseJSONLText(
         _ jsonlText: String,
         startPageNum: Int,
         pdfURL: URL? = nil,
-        bypassSystemProxy: Bool
+        bypassSystemProxy: Bool,
+        enableFootnotes: Bool = true
     ) async -> ChunkOCRResult {
         var allBlocks: [ContentBlock] = []
         var allFootnotes: [FootnoteItem] = []
@@ -832,7 +839,8 @@ enum PaddleOCRService {
                         imagesByRelPath: downloadedImages,
                         pageNum: currentPage,
                         layoutBoxes: layoutBoxes,
-                        previousFootnotes: &allFootnotes
+                        previousFootnotes: &allFootnotes,
+                        enableFootnotes: enableFootnotes
                     )
                     let enrichedBlocks = LocalFontClassifier.enrichPageBlocks(
                         blocks: rawPageBlocks,
@@ -842,7 +850,9 @@ enum PaddleOCRService {
                         bookBaseline: bookBaseline
                     )
                     allBlocks.append(contentsOf: enrichedBlocks)
-                    allFootnotes.append(contentsOf: pageFootnotes)
+                    if enableFootnotes {
+                        allFootnotes.append(contentsOf: pageFootnotes)
+                    }
                     imageCount += insertedImgs
                 }
             } else if let ocrResults = resultObj["ocrResults"] as? [[String: Any]] {
@@ -857,7 +867,8 @@ enum PaddleOCRService {
                         texts: texts,
                         boxes: boxes,
                         pageNum: currentPage,
-                        previousFootnotes: &allFootnotes
+                        previousFootnotes: &allFootnotes,
+                        enableFootnotes: enableFootnotes
                     )
                     let layoutBoxes = extractPlainOCRBoxes(texts: texts, boxes: boxes)
                     let enrichedBlocks = LocalFontClassifier.enrichPageBlocks(
@@ -868,14 +879,16 @@ enum PaddleOCRService {
                         bookBaseline: bookBaseline
                     )
                     allBlocks.append(contentsOf: enrichedBlocks)
-                    allFootnotes.append(contentsOf: pageFootnotes)
+                    if enableFootnotes {
+                        allFootnotes.append(contentsOf: pageFootnotes)
+                    }
                 }
             }
         }
 
         return ChunkOCRResult(
             blocks: allBlocks,
-            footnotes: allFootnotes,
+            footnotes: enableFootnotes ? allFootnotes : [],
             imageCount: imageCount,
             parsedPages: pageOffset
         )
@@ -888,7 +901,8 @@ enum PaddleOCRService {
         imagesByRelPath: [String: Data],
         pageNum: Int,
         layoutBoxes: [LocalFontClassifier.PageLayoutBox] = [],
-        previousFootnotes: inout [FootnoteItem]
+        previousFootnotes: inout [FootnoteItem],
+        enableFootnotes: Bool = true
     ) -> (blocks: [ContentBlock], footnotes: [FootnoteItem], insertedImages: Int) {
         var blocks: [ContentBlock] = []
         var footnotes: [FootnoteItem] = []
@@ -985,7 +999,7 @@ enum PaddleOCRService {
             if raw.hasPrefix("# ") {
                 inPageFootnoteZone = false
                 let title = stripInlineHTMLTags(String(raw.dropFirst(2))).trimmingCharacters(in: .whitespaces)
-                if !title.isEmpty {
+                if !title.isEmpty && !ClutterCleaner.isAncientCenterFoldNoise(title) {
                     blocks.append(ContentBlock(kind: .heading1, text: title, sourcePage: pageNum, isFromOCR: true))
                 }
                 continue
@@ -993,7 +1007,7 @@ enum PaddleOCRService {
             if raw.hasPrefix("## ") {
                 inPageFootnoteZone = false
                 let title = stripInlineHTMLTags(String(raw.dropFirst(3))).trimmingCharacters(in: .whitespaces)
-                if !title.isEmpty {
+                if !title.isEmpty && !ClutterCleaner.isAncientCenterFoldNoise(title) {
                     blocks.append(ContentBlock(kind: .heading2, text: title, sourcePage: pageNum, isFromOCR: true))
                 }
                 continue
@@ -1002,7 +1016,7 @@ enum PaddleOCRService {
                 inPageFootnoteZone = false
                 let title = stripInlineHTMLTags(raw.replacingOccurrences(of: #"^#{3,6}\s+"#, with: "", options: .regularExpression))
                     .trimmingCharacters(in: .whitespaces)
-                if !title.isEmpty {
+                if !title.isEmpty && !ClutterCleaner.isAncientCenterFoldNoise(title) {
                     blocks.append(ContentBlock(kind: .heading3, text: title, sourcePage: pageNum, isFromOCR: true))
                 }
                 continue
@@ -1026,6 +1040,9 @@ enum PaddleOCRService {
 
             let cleaned = stripInlineHTMLTags(raw).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !cleaned.isEmpty else { continue }
+            if ClutterCleaner.isAncientCenterFoldNoise(cleaned) || ClutterCleaner.isGalleyProofSlug(cleaned) {
+                continue
+            }
 
             let box = matchingLayoutBox(for: cleaned)
             let isFootnoteBox = (box?.label.lowercased().contains("footnote") == true)
@@ -1034,7 +1051,9 @@ enum PaddleOCRService {
             // 1. Explicit footnote start (① / [1] / (1) / 注1： / bottom-area bare digit 1.)
             if let fn = PDFExtractionEngine.matchFootnoteStart(cleaned, allowBareDigit: isFootnoteBox || isBottomBox || inPageFootnoteZone) {
                 inPageFootnoteZone = true
-                footnotes.append(FootnoteItem(marker: fn.marker, text: fn.rest, sourcePage: pageNum))
+                if enableFootnotes {
+                    footnotes.append(FootnoteItem(marker: fn.marker, text: fn.rest, sourcePage: pageNum))
+                }
                 continue
             }
 
@@ -1042,16 +1061,24 @@ enum PaddleOCRService {
             if footnotes.isEmpty && (isFootnoteBox || isBottomBox),
                let prevLast = previousFootnotes.last,
                prevLast.sourcePage == pageNum - 1,
-               FootnoteEngine.isLikelyIncompleteFootnote(prevLast.text),
-               FootnoteEngine.stitchCrossPageFootnoteContinuation(previousPageFootnotes: &previousFootnotes, continuationText: cleaned) {
-                inPageFootnoteZone = true
-                continue
+               FootnoteEngine.isLikelyIncompleteFootnote(prevLast.text) {
+                if enableFootnotes {
+                    if FootnoteEngine.stitchCrossPageFootnoteContinuation(previousPageFootnotes: &previousFootnotes, continuationText: cleaned) {
+                        inPageFootnoteZone = true
+                        continue
+                    }
+                } else {
+                    inPageFootnoteZone = true
+                    continue
+                }
             }
 
             // 3. Multi-line footnote continuation within the same page
-            if inPageFootnoteZone && !footnotes.isEmpty && (isFootnoteBox || isBottomBox || box == nil) {
-                let lastIdx = footnotes.count - 1
-                footnotes[lastIdx].text = PDFExtractionEngine.joinLineTexts(footnotes[lastIdx].text, cleaned)
+            if inPageFootnoteZone && (isFootnoteBox || isBottomBox || box == nil) {
+                if enableFootnotes && !footnotes.isEmpty {
+                    let lastIdx = footnotes.count - 1
+                    footnotes[lastIdx].text = PDFExtractionEngine.joinLineTexts(footnotes[lastIdx].text, cleaned)
+                }
                 continue
             }
 
@@ -1070,51 +1097,54 @@ enum PaddleOCRService {
             ))
         }
 
-        // CRITICAL FIX: PaddleOCR-VL / PP-StructureV3 excludes `footnote` (and `footer`/`aside_text`) blocks from `markdown.text`!
-        // Harvest ALL footnote blocks directly from `prunedResult.parsing_res_list` (layoutBoxes) in top-to-bottom order!
-        let sortedLayoutBoxes = layoutBoxes.sorted { a, b in
-            if abs(a.normRect.minY - b.normRect.minY) > 0.015 {
-                return a.normRect.minY < b.normRect.minY
+        // Harvest footnote blocks from `prunedResult.parsing_res_list` ONLY when `enableFootnotes == true`
+        if enableFootnotes {
+            let sortedLayoutBoxes = layoutBoxes.sorted { a, b in
+                if abs(a.normRect.minY - b.normRect.minY) > 0.015 {
+                    return a.normRect.minY < b.normRect.minY
+                }
+                return a.normRect.minX < b.normRect.minX
             }
-            return a.normRect.minX < b.normRect.minX
+            for box in sortedLayoutBoxes {
+                let lbl = box.label.lowercased()
+                let isExplicitFootnote = lbl.contains("footnote") || lbl == "note"
+                let isBottomCandidate = (lbl == "footer" || lbl == "aside_text" || lbl == "text") && box.normRect.minY > 0.65
+                guard isExplicitFootnote || isBottomCandidate else { continue }
+
+                let boxProbe = String(box.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18))
+                if !isExplicitFootnote && !boxProbe.isEmpty && blocks.contains(where: { $0.text.contains(boxProbe) }) {
+                    continue
+                }
+                if !isExplicitFootnote {
+                    let hasFnStart = PDFExtractionEngine.matchFootnoteStart(box.text, allowBareDigit: true) != nil
+                    let isCrossPageCont = footnotes.isEmpty
+                        && (previousFootnotes.last?.sourcePage == pageNum - 1)
+                        && previousFootnotes.last.map({ FootnoteEngine.isLikelyIncompleteFootnote($0.text) }) == true
+                    guard hasFnStart || isCrossPageCont else { continue }
+                }
+
+                FootnoteEngine.parseFootnoteBlockText(
+                    box.text,
+                    pageNum: pageNum,
+                    isExplicitFootnoteLabel: isExplicitFootnote,
+                    existingPageFootnotes: &footnotes,
+                    previousFootnotes: &previousFootnotes
+                )
+            }
         }
-        for box in sortedLayoutBoxes {
-            let lbl = box.label.lowercased()
-            let isExplicitFootnote = lbl.contains("footnote") || lbl == "note"
-            let isBottomCandidate = (lbl == "footer" || lbl == "aside_text" || lbl == "text") && box.normRect.minY > 0.65
-            guard isExplicitFootnote || isBottomCandidate else { continue }
 
-            // Skip boxes that already exist as main body blocks (unless explicitly labeled `footnote`)
-            let boxProbe = String(box.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(18))
-            if !isExplicitFootnote && !boxProbe.isEmpty && blocks.contains(where: { $0.text.contains(boxProbe) }) {
-                continue
-            }
-            // For non-explicit labels (`footer`/`text`), only harvest if it actually starts with a footnote marker or is a cross-page continuation
-            if !isExplicitFootnote {
-                let hasFnStart = PDFExtractionEngine.matchFootnoteStart(box.text, allowBareDigit: true) != nil
-                let isCrossPageCont = footnotes.isEmpty
-                    && (previousFootnotes.last?.sourcePage == pageNum - 1)
-                    && previousFootnotes.last.map({ FootnoteEngine.isLikelyIncompleteFootnote($0.text) }) == true
-                guard hasFnStart || isCrossPageCont else { continue }
-            }
-
-            FootnoteEngine.parseFootnoteBlockText(
-                box.text,
-                pageNum: pageNum,
-                isExplicitFootnoteLabel: isExplicitFootnote,
-                existingPageFootnotes: &footnotes,
-                previousFootnotes: &previousFootnotes
-            )
-        }
-
-        // Page-scoped inline footnote tokenization: [[fn:p{pageNum}_N]] (now has ALL harvested footnote markers!)
+        // Tokenize OR strip inline footnote markers depending on `enableFootnotes`
         let pageMarkers = Set(footnotes.map { PDFExtractionEngine.normalizeCircledNumber($0.marker) })
         for i in blocks.indices where blocks[i].kind == .paragraph || blocks[i].kind.isKaiti {
-            blocks[i].text = FootnoteEngine.tokenizePageInlineFootnotes(
-                blocks[i].text,
-                pageNum: pageNum,
-                knownPageMarkers: pageMarkers
-            )
+            if enableFootnotes {
+                blocks[i].text = FootnoteEngine.tokenizePageInlineFootnotes(
+                    blocks[i].text,
+                    pageNum: pageNum,
+                    knownPageMarkers: pageMarkers
+                )
+            } else {
+                blocks[i].text = FootnoteEngine.stripInlineFootnoteMarkers(from: blocks[i].text)
+            }
         }
 
         for (relPath, imgData) in imagesByRelPath.sorted(by: { $0.key < $1.key }) {
@@ -1132,16 +1162,17 @@ enum PaddleOCRService {
             }
         }
 
-        return (blocks, footnotes, insertedImages)
+        return (blocks, enableFootnotes ? footnotes : [], insertedImages)
     }
 
-    // MARK: - Plain OCR Parser for PP-OCRv6 / PP-OCRv5
+    // MARK: - Plain OCR Parser for PP-OCRv6 / PP-OCRv5 (Auto Vertical/Ancient RTL + Double-Row Inline Annotation Support)
 
     static func parsePlainOCRPage(
         texts: [String],
         boxes: [[Double]],
         pageNum: Int,
-        previousFootnotes: inout [FootnoteItem]
+        previousFootnotes: inout [FootnoteItem],
+        enableFootnotes: Bool = true
     ) -> (blocks: [ContentBlock], footnotes: [FootnoteItem]) {
         guard !texts.isEmpty else { return ([], []) }
 
@@ -1150,6 +1181,80 @@ enum PaddleOCRService {
         let maxRight = validBoxes.map { $0[2] }.max() ?? 1000
         let maxBottom = validBoxes.map { $0[3] }.max() ?? 1000
         let pageWidth = max(1, maxRight - minLeft)
+
+        // Automatic background detection for vertical/ancient books (影印古籍 / 竖版专著 -> 现代横排)
+        var verticalBoxCount = 0
+        var boxItems: [(text: String, x1: Double, y1: Double, x2: Double, y2: Double)] = []
+        for (i, raw) in texts.enumerated() {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            let b = (i < boxes.count && boxes[i].count >= 4) ? boxes[i] : [minLeft, Double(i) * 20, maxRight, Double(i + 1) * 20]
+            let w = max(1, b[2] - b[0])
+            let h = max(1, b[3] - b[1])
+            if h > w * 2.0 && line.count >= 3 {
+                verticalBoxCount += 1
+            }
+            boxItems.append((line, b[0], b[1], b[2], b[3]))
+        }
+
+        if boxItems.count >= 4 && Double(verticalBoxCount) / Double(boxItems.count) >= 0.50 {
+            // Vertical / Ancient book mode: strip center-fold (版心/中缝), sort right-to-left, normalize 双行小字夹注
+            let widths = boxItems.map { max(1, $0.x2 - $0.x1) }.sorted()
+            let medianColW = widths[widths.count / 2]
+            let filtered = boxItems.filter { item in
+                let centerX = ((item.x1 + item.x2) * 0.5 - minLeft) / pageWidth
+                let isCenterFoldBand = centerX > 0.44 && centerX < 0.56 && item.text.count <= 16
+                if ClutterCleaner.isAncientCenterFoldNoise(item.text) { return false }
+                if isCenterFoldBand && (
+                    item.text.range(of: #"^[一二三四五六七八九十百千万卷第叶頁页\d\s·•]+$"#, options: .regularExpression) != nil
+                    || item.text.range(of: #"(?:卷[一二三四五六七八九十百千万\d]+|第?[一二三四五六七八九十百千万\d]+[叶頁页])$"#, options: .regularExpression) != nil
+                ) {
+                    return false
+                }
+                return true
+            }
+            let rtlSorted = filtered.sorted { a, b in
+                let ax = (a.x1 + a.x2) * 0.5
+                let bx = (b.x1 + b.x2) * 0.5
+                if abs(ax - bx) > max(medianColW * 0.55, pageWidth * 0.022) {
+                    return ax > bx // Right column first!
+                }
+                return a.y1 < b.y1
+            }
+            var joinedCols: [String] = []
+            var idx = 0
+            while idx < rtlSorted.count {
+                let cur = rtlSorted[idx]
+                let curW = cur.x2 - cur.x1
+                // Detect double-row small-character inline annotation (双行小字夹注: narrower column width < 0.68x median)
+                if curW < medianColW * 0.68 && cur.text.count >= 2 {
+                    var noteBuf = cur.text
+                    var j = idx + 1
+                    while j < rtlSorted.count {
+                        let nxt = rtlSorted[j]
+                        let nxtW = nxt.x2 - nxt.x1
+                        let closeX = abs(((nxt.x1 + nxt.x2) * 0.5) - ((cur.x1 + cur.x2) * 0.5)) < medianColW * 1.1
+                        if nxtW < medianColW * 0.68 && closeX {
+                            noteBuf += nxt.text
+                            j += 1
+                        } else {
+                            break
+                        }
+                    }
+                    joinedCols.append("（\(noteBuf)）")
+                    idx = j
+                } else {
+                    joinedCols.append(cur.text)
+                    idx += 1
+                }
+            }
+            let combined = joinedCols.joined()
+            let finalText = enableFootnotes
+                ? FootnoteEngine.tokenizePageInlineFootnotes(combined, pageNum: pageNum, knownPageMarkers: [])
+                : FootnoteEngine.stripInlineFootnoteMarkers(from: combined)
+            let blocks = finalText.isEmpty ? [] : [ContentBlock(kind: .paragraph, text: finalText, sourcePage: pageNum, isFromOCR: true, autoTagNote: "古籍竖排转横排")]
+            return (blocks, [])
+        }
 
         var blocks: [ContentBlock] = []
         var footnotes: [FootnoteItem] = []
@@ -1160,15 +1265,22 @@ enum PaddleOCRService {
         func flushPara() {
             let trimmed = currentPara.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
+            if ClutterCleaner.isGalleyProofSlug(trimmed) || ClutterCleaner.isAncientCenterFoldNoise(trimmed) {
+                currentPara = ""
+                return
+            }
             let isBottom = maxBottom > 1 && (currentParaMinY / maxBottom) > 0.72
-            if let fn = PDFExtractionEngine.matchFootnoteStart(trimmed) {
-                footnotes.append(FootnoteItem(marker: fn.marker, text: fn.rest, sourcePage: pageNum))
+            if let fn = PDFExtractionEngine.matchFootnoteStart(trimmed, allowBareDigit: isBottom) {
+                if enableFootnotes {
+                    footnotes.append(FootnoteItem(marker: fn.marker, text: fn.rest, sourcePage: pageNum))
+                }
             } else if footnotes.isEmpty && isBottom,
                       let prevLast = previousFootnotes.last,
                       prevLast.sourcePage == pageNum - 1,
-                      FootnoteEngine.isLikelyIncompleteFootnote(prevLast.text),
-                      FootnoteEngine.stitchCrossPageFootnoteContinuation(previousPageFootnotes: &previousFootnotes, continuationText: trimmed) {
-                // Stitched cross-page continuation
+                      FootnoteEngine.isLikelyIncompleteFootnote(prevLast.text) {
+                if enableFootnotes {
+                    _ = FootnoteEngine.stitchCrossPageFootnoteContinuation(previousPageFootnotes: &previousFootnotes, continuationText: trimmed)
+                }
             } else {
                 blocks.append(ContentBlock(
                     kind: .paragraph,
@@ -1208,14 +1320,18 @@ enum PaddleOCRService {
 
         let pageMarkers = Set(footnotes.map { PDFExtractionEngine.normalizeCircledNumber($0.marker) })
         for i in blocks.indices {
-            blocks[i].text = FootnoteEngine.tokenizePageInlineFootnotes(
-                blocks[i].text,
-                pageNum: pageNum,
-                knownPageMarkers: pageMarkers
-            )
+            if enableFootnotes {
+                blocks[i].text = FootnoteEngine.tokenizePageInlineFootnotes(
+                    blocks[i].text,
+                    pageNum: pageNum,
+                    knownPageMarkers: pageMarkers
+                )
+            } else {
+                blocks[i].text = FootnoteEngine.stripInlineFootnoteMarkers(from: blocks[i].text)
+            }
         }
 
-        return (blocks, footnotes)
+        return (blocks, enableFootnotes ? footnotes : [])
     }
 
     // MARK: - Helpers

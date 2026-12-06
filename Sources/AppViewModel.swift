@@ -516,11 +516,13 @@ final class AppViewModel: ObservableObject {
         case .offlineOnly:
             isExtracting = true
             extractionProgress = ExtractionProgress(currentPage: 0, totalPages: 1, stageDescription: "正在解析 PDF...")
+            let enableFootnotes = self.geminiConfig.enableFootnoteExtraction
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     let extracted = try PDFExtractionEngine.extractProject(
                         from: url,
                         settings: currentSettings,
+                        enableFootnotes: enableFootnotes,
                         progressHandler: { prog in
                             DispatchQueue.main.async { self.extractionProgress = prog }
                         }
