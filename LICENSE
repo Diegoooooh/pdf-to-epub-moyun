@@ -1,0 +1,25 @@
+Copyright (c) 2026 Diegoooooh. All Rights Reserved.
+
+MoYunEPUB (墨韵EPUB) Binary Distribution License
+
+1. Permitted Use:
+   You are granted a free, non-exclusive, non-transferable license to download,
+   install, and use the compiled binary releases of MoYunEPUB for personal,
+   academic, and non-commercial purposes.
+
+2. Restrictions:
+   Without prior written permission from the copyright holder, you may NOT:
+   - Redistribute, repackage, rebrand, or resell MoYunEPUB or any portion of it;
+   - Reverse engineer, decompile, or extract proprietary logic for competing or
+     commercial products;
+   - Use the name "墨韵EPUB" / "MoYunEPUB" or its visual assets for commercial
+     promotion or unauthorized mirrors.
+
+3. Disclaimer:
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED.
+
+4. Third-Party Open-Source Components Bundled in Releases:
+   - Source Han Serif SC (思源宋体): SIL Open Font License 1.1
+   - LXGW WenKai (霞鹜文楷): SIL Open Font License 1.1
+   - fontTools: MIT License
