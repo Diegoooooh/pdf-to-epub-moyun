@@ -3,71 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>墨韵 EPUB（MoYunEPUB）— 专为 Kindle 打造的 macOS 精排工具</title>
+  <title>墨韵 EPUB（MoYunEPUB）— 专为 Kindle 打造的 macOS 液态玻璃精排工作台</title>
   <link rel="icon" type="image/png" href="./assets/logo-light.png" />
   <link rel="apple-touch-icon" href="./assets/logo-light.png" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <header class="nav">
-    <div class="container nav-inner">
+  <div class="nav-wrap">
+    <header class="nav-pill">
       <a class="brand" href="#">
-        <img class="brand-logo" src="./assets/logo-light.png" alt="墨韵 EPUB 液态玻璃 Logo" />
+        <img class="brand-logo" src="./assets/logo-light.png" alt="墨韵 EPUB Logo" />
         <span>墨韵 EPUB</span>
         <span class="ver-pill" id="nav-version">v2.2.0</span>
       </a>
       <nav class="nav-links">
-        <a href="#whats-new">v2.2 新特性</a>
-        <a href="#showcase">真实运行效果</a>
-        <a href="#features">核心亮点</a>
-        <a href="#guide">使用教程</a>
+        <a href="#compare">效果对比</a>
+        <a href="#bento">核心引擎</a>
+        <a href="#showcase">真实界面</a>
+        <a href="#changelog">版本演进</a>
         <a href="#faq">常见问题</a>
-        <a href="#sponsor">赞赏与反馈</a>
       </nav>
       <a class="btn btn-primary btn-sm" id="nav-download" href="#download">立即下载</a>
-    </div>
-  </header>
+    </header>
+  </div>
 
   <main>
+    <!-- HERO STAGE -->
     <section class="hero" id="download">
-      <div class="container hero-grid">
-        <div>
-          <div class="eyebrow">macOS Native · Apple Silicon · EPUB 3.0</div>
-          <h1>出版级中英与竖版 EPUB<span>真正落地 Kindle</span></h1>
-          <p class="hero-desc">
-            专为人文社科、经济理工教材、英文原版扫描书与现代竖版印刷书打造的桌面精排工作台。v2.2 全新升级数学与特殊符号 HTML/CSS 排版、中栏极简扁平重构、液态玻璃新徽标与启动动画。
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" id="primary-download" href="#">
-              下载 macOS 正式版（加载最新中…）
-            </a>
-            <a class="btn btn-secondary" id="mirror-download" href="#sponsor">
-              国内网盘备用下载
-            </a>
-          </div>
-          <div class="release-meta">
-            <span id="release-ver-text">当前版本：v2.2.0</span>
-            <span id="release-size-text">支持 macOS 14.0+ (M 系列芯片)</span>
-            <span id="release-date-text">免费个人使用 · 零隐私上传</span>
-          </div>
+      <div class="container">
+        <div class="hero-logo-stage">
+          <div class="hero-logo-ring"></div>
+          <img class="hero-logo-img" src="./assets/logo-light.png" alt="墨韵 EPUB 液态玻璃新徽标" />
         </div>
 
-        <div class="device-shell">
+        <div class="hero-badge">
+          <span class="hero-badge-dot"></span>
+          <span>macOS Native · Apple Silicon · EPUB 3.0 · v2.2 焕新发布</span>
+        </div>
+
+        <h1>出版级 PDF 精排，<span class="grad-text">真正落地 Kindle</span></h1>
+        <p class="hero-desc">
+          专为人文社科、经济理工教材、英文原版书与现代竖版印刷书打造的桌面精排工作台。全新 v2.2 带来数学公式 HTML/CSS 无损排版、极简扁平中栏与液态玻璃视觉体系。
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" id="primary-download" href="#">下载 macOS 正式版（加载最新中…）</a>
+          <a class="btn btn-glass" id="mirror-download" href="#sponsor">国内网盘备用下载</a>
+        </div>
+
+        <div class="release-meta">
+          <span id="release-ver-text">当前版本：v2.2.0</span>
+          <span id="release-size-text">支持 macOS 14.0+（M 系列芯片）</span>
+          <span id="release-date-text">免费个人使用 · 零隐私上传</span>
+        </div>
+
+        <!-- 4-MODE INTERACTIVE KINDLE SIMULATOR -->
+        <div class="sim-wrap reveal">
           <div class="device-tabs">
-            <button class="tab-btn active" data-tab="vertical">传统竖排古籍</button>
+            <button class="tab-btn active" data-tab="math">经济学数学公式 ✨</button>
+            <button class="tab-btn" data-tab="vertical">传统竖排古籍</button>
             <button class="tab-btn" data-tab="horizontal">学术横排标楷</button>
             <button class="tab-btn" data-tab="english">英文原版锁定</button>
           </div>
           <div class="eink-screen">
-            <div class="pane pane-vertical active" id="pane-vertical">
+            <div class="pane pane-math active" id="pane-math">
+              <h3>第四节　均衡价格与弹性公式</h3>
+              <p>在图 2-6 中，需求曲线 <span class="math-var">D</span> 和供给曲线 <span class="math-var">S</span> 相交于均衡点 <span class="math-var">E</span>，均衡价格 <span class="math-bar">P</span> = 4 元，均衡数量 <span class="math-bar">Q</span> = 400。<button class="fn-btn" data-open-fn="math">1</button> 当生产成本下降时，供给曲线由 <span class="math-var">S</span><span class="math-sub">1</span> 向右移至 <span class="math-var">S</span><span class="math-sub">2</span>，供给量由 <span class="math-var">Q</span><span class="math-sub">1</span> 增至 <span class="math-var">Q</span><span class="math-sub">2</span>。</p>
+              <p class="math-box">
+                <span class="math-var">E</span><span class="math-sub">d</span> = −
+                <span class="math-frac"><span class="math-num">Δ<span class="math-var">Q</span></span><span class="math-den">Δ<span class="math-var">P</span></span></span>
+                ·
+                <span class="math-frac"><span class="math-num"><span class="math-var">P</span></span><span class="math-den"><span class="math-var">Q</span></span></span>
+              </p>
+            </div>
+
+            <div class="pane pane-vertical" id="pane-vertical">
               <h3>第一章　古籍竖排范例</h3>
-              <p>唐贞观<span class="tcy">12</span>年春，太宗诏曰：「夫以铜为镜，可以正衣冠。」<button class="fn-btn" id="open-fn-v" title="点击预览 Kindle 弹窗脚注">1</button><span class="v-note">︹此据敦煌写本补校，旧刊多脱︺</span></p>
+              <p>唐贞观<span class="tcy">12</span>年春，太宗诏曰：「夫以铜为镜，可以正衣冠。」<button class="fn-btn" data-open-fn="v">1</button><span class="v-note">︹此据敦煌写本补校，旧刊多脱︺</span></p>
               <p>︹义纵︺迁为河内都尉，至则族灭其豪穰氏之属，河内道不拾遗。凡阅典籍，竖列自右而左，卷<span class="tcy">28</span>俱存古韵。</p>
             </div>
 
             <div class="pane pane-horizontal" id="pane-horizontal">
               <h3>第一章　门阀政治与中古士族</h3>
-              <p>唐代士族婚姻极为讲究门第，据《旧唐书》所载，河内虽为殷之故土，然在西汉以前多以武力强宗形态表现出来。<button class="fn-btn" id="open-fn-h">1</button></p>
+              <p>唐代士族婚姻极为讲究门第，据《旧唐书》所载，河内虽为殷之故土，然在西汉以前多以武力强宗形态表现出来。<button class="fn-btn" data-open-fn="h">1</button></p>
               <blockquote>（王温舒）素居广平时，皆知河内豪奸之家，及往，九月而至。奏行不过二三日，得可事。</blockquote>
             </div>
 
@@ -83,27 +101,153 @@
                 <span>Kindle 原生弹窗脚注预览</span>
                 <button class="fn-close" id="close-fn">关闭</button>
               </div>
-              <div>[1] 参见《旧唐书·魏徵传》卷七十一，中华书局点校本，第 2561 页。导出 EPUB 3 在 Kindle 上点按注码即可弹出浮窗，无需跳页。</div>
+              <div id="fn-popup-body">[1] 原生 HTML/CSS 数学排版随 Kindle 字号无损缩放，告别 $ \overline{P}=4 $ 裸露源码与模糊公式图。</div>
             </div>
           </div>
-          <div class="device-foot">可点击上方标签切换横/竖/英文效果 · 点蓝色「1」体验弹窗脚注</div>
+          <div class="device-foot">点击上方 4 个标签实时切换排版样式 · 点击蓝色「1」体验 Kindle 原生弹窗脚注</div>
         </div>
       </div>
     </section>
 
-    <section class="block" id="whats-new">
+    <!-- BEFORE / AFTER VISUAL COMPARISON -->
+    <section class="block" id="compare">
       <div class="container">
-        <div class="sec-head">
-          <div class="sec-tag">WHAT'S NEW IN v2.2</div>
-          <h2>v2.2 重大更新图解</h2>
-          <p>点击任意宣传卡可全屏放大查看：数学与特殊符号引擎、中栏极简扁平重构、全新液态玻璃 Logo 与启动动画。</p>
+        <div class="sec-head reveal">
+          <div class="sec-tag">BEFORE &amp; AFTER</div>
+          <h2>直击扫描书最头疼的三大痛点</h2>
+          <p>切换下方标签，直观对比传统转换与墨韵EPUB 精排引擎的真实差距。</p>
         </div>
-        <div class="promo-grid">
+
+        <div class="cmp-tabs reveal">
+          <button class="cmp-btn active" data-cmp="math">01 数学公式与水印清洗</button>
+          <button class="cmp-btn" data-cmp="toc">02 原书目录白名单分章</button>
+          <button class="cmp-btn" data-cmp="ui">03 中栏极简扁平重构</button>
+        </div>
+
+        <div class="cmp-panel active reveal" id="cmp-math">
+          <div class="cmp-box">
+            <span class="cmp-badge bad">× 旧版 / 常规 OCR 残留</span>
+            <div class="cmp-code">
+              均衡价格 $ \overline{P}=4 $ 元，均衡数量 $ \overline{Q}=400 $。<br/>
+              供给曲线 $ S_1 $ 移至 $ S_2 $，弹性 $ \frac{\Delta Q}{\Delta P} $。<br/>
+              <span style="color:#dc4c4c;">小红书号：609765409</span>
+            </div>
+          </div>
+          <div class="cmp-box after">
+            <span class="cmp-badge good">✓ 墨韵 v2.2 原生 HTML/CSS 排版</span>
+            <div class="cmp-paper">
+              均衡价格 <span class="math-bar">P</span>=4 元，均衡数量 <span class="math-bar">Q</span>=400。供给曲线 <span class="math-var">S</span><span class="math-sub">1</span> 移至 <span class="math-var">S</span><span class="math-sub">2</span>，弹性 <span class="math-frac"><span class="math-num">Δ<span class="math-var">Q</span></span><span class="math-den">Δ<span class="math-var">P</span></span></span>。（底部社交水印已自动剥离）
+            </div>
+          </div>
+        </div>
+
+        <div class="cmp-panel" id="cmp-toc">
+          <div class="cmp-box">
+            <span class="cmp-badge bad">× 旧版误把章内小标题切碎</span>
+            <ul class="cmp-list">
+              <li><span>CHAPTER ONE: HISTORY COMES KNOCKING</span></li>
+              <li><span>CHAPTER TWO: A PROMISE KEPT</span></li>
+              <li class="err"><span>THE CAMPAIGN BEGINS</span><span>误切为独立大章</span></li>
+              <li class="err"><span>THE COVID YEAR</span><span>误切为独立大章</span></li>
+            </ul>
+          </div>
+          <div class="cmp-box after">
+            <span class="cmp-badge good">✓ 目录白名单 + 纯章内折叠锚点</span>
+            <ul class="cmp-list">
+              <li><span>▸ ONE: History Comes Knocking</span></li>
+              <li><span>▾ TWO: A Promise Kept</span><span style="color:var(--teal-deep);font-size:12px;">3 节</span></li>
+              <li class="sub"><span>THE CAMPAIGN BEGINS</span><span class="tag-mini">H2 #sec-1</span></li>
+              <li class="sub"><span>THE COVID YEAR</span><span class="tag-mini">H2 #sec-2</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="cmp-panel" id="cmp-ui">
+          <div class="cmp-box">
+            <span class="cmp-badge bad">× 旧版双层边框与满屏重复按钮</span>
+            <div class="ui-mock-old">
+              <div style="font-size:11px;color:#667;">[正文 ⌄] [楷引] [楷信] [P.4] [OCR] &nbsp;&nbsp; ↓ ✂ # + 🗑</div>
+              <div class="ui-mock-old-inner">生活·读书·新知三联书店从1986年恢复独立建制以来，就与当代中国知识界同感共生……</div>
+            </div>
+          </div>
+          <div class="cmp-box after">
+            <span class="cmp-badge good">✓ v2.2 单层轻卡片 + 悬停操作</span>
+            <div class="ui-mock-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div><span class="ui-pill">· 正文</span><span class="ui-pill gray">P.4 · OCR</span></div>
+                <span style="font-size:12px;color:var(--muted);">↓ &nbsp; ⋯</span>
+              </div>
+              <div style="font-size:13.5px;color:var(--ink);">生活·读书·新知三联书店从1986年恢复独立建制以来，就与当代中国知识界同感共生……</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ASYMMETRIC BENTO GRID -->
+    <section class="block" id="bento">
+      <div class="container">
+        <div class="sec-head reveal">
+          <div class="sec-tag">CORE ENGINE MATRIX</div>
+          <h2>为真实读书场景打磨的核心引擎</h2>
+          <p>每一项功能都源自中文学术专著、经济学教材、英文扫描书与现代竖版印刷书的真实排错。</p>
+        </div>
+
+        <div class="bento-grid">
+          <div class="glass-card span-7 reveal">
+            <div class="bento-icon">∫</div>
+            <h3>全学科符号排版与按需补字子集</h3>
+            <p>语义保留型 LaTeX 脱壳，自动渲染 CSS 上划线、真上下标与堆叠分式；内置 fontTools 扫描主字体缺字，按需裁剪中文生僻字、希腊字母、数学运算符与国际音标（IPA）打包为仅数十 KB 的补字子集，彻底消灭 Kindle 豆腐块 □。</p>
+            <div class="bento-chips">
+              <span>保护真实美元金额</span><span>0 豆腐块补字</span><span>水印自动过滤</span>
+            </div>
+          </div>
+
+          <div class="glass-card span-5 reveal">
+            <div class="bento-icon">豎</div>
+            <h3>现代竖版印刷书精排</h3>
+            <p>一键切换横/竖排；真正竖排直角引号 ﹁﹂/﹃﹄、竖排图注、中华书局风格 ︹…︺ 与 1–2 位数字纵中横，自动写入 Kindle 右翻元数据。</p>
+            <div class="bento-chips">
+              <span>RTL 右起竖列</span><span>纵中横</span>
+            </div>
+          </div>
+
+          <div class="glass-card span-4 reveal">
+            <div class="bento-icon">✂</div>
+            <h3>原生右键自由分段</h3>
+            <p>光标放中间拆 2 段，选中段中句子自动拆 3 段，右键或 ⌘↩ 瞬时完成，继承原样式并支持 ⌘Z 一键撤回。</p>
+          </div>
+
+          <div class="glass-card span-4 reveal">
+            <div class="bento-icon">▤</div>
+            <h3>原页对照 + 单页重识</h3>
+            <p>选中正文自动联动左侧 PDF 原页，支持缩放核校与单页一键 PaddleOCR 重识（0 LLM Token）。</p>
+          </div>
+
+          <div class="glass-card span-4 reveal">
+            <div class="bento-icon">⚡</div>
+            <h3>省 85% Token &amp; TLS 自愈</h3>
+            <p>脚注本地先锚定再极简复核；遇到网络波动或 TLS -1200 自动重建连接池，支持原子断点续传。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOWCASE & v2.2 PROMO GALLERY -->
+    <section class="block" id="showcase">
+      <div class="container">
+        <div class="sec-head reveal">
+          <div class="sec-tag">VISUAL SHOWCASE</div>
+          <h2>v2.2 更新图解与软件真实界面</h2>
+          <p>点击任意宣传卡或真实截图即可全屏放大查看细节。</p>
+        </div>
+
+        <div class="promo-grid reveal">
           <div class="promo-card" data-shot="./promo-v2.2/v2.2-01-overview.png">
             <img src="./promo-v2.2/v2.2-01-overview.png" alt="墨韵EPUB v2.2 更新总览" loading="lazy" />
           </div>
           <div class="promo-card" data-shot="./promo-v2.2/v2.2-02-math.png">
-            <img src="./promo-v2.2/v2.2-02-math.png" alt="数学与特殊符号引擎 · Kindle 原生排版" loading="lazy" />
+            <img src="./promo-v2.2/v2.2-02-math.png" alt="数学与特殊符号引擎" loading="lazy" />
           </div>
           <div class="promo-card" data-shot="./promo-v2.2/v2.2-03-editor-ui.png">
             <img src="./promo-v2.2/v2.2-03-editor-ui.png" alt="中栏极简扁平 UI 重构" loading="lazy" />
@@ -112,123 +256,162 @@
             <img src="./promo-v2.2/v2.2-04-logo-splash.png" alt="全新液态玻璃 Logo 与启动动画" loading="lazy" />
           </div>
         </div>
-      </div>
-    </section>
 
-    <section class="block soft" id="showcase">
-      <div class="container">
-        <div class="sec-head">
-          <div class="sec-tag">REAL INTERFACE SHOWCASE</div>
-          <h2>软件真实运行与渲染效果</h2>
-          <p>点击任意图片可全屏放大查看细节。左侧目录树、中间块编辑器、右侧 Kindle 实时仿真预览三栏联动。</p>
-        </div>
+        <div class="shot-grid reveal">
+          <div class="shot-card">
+            <div class="shot-bar">
+              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+              <span class="shot-bar-title">三栏精修工作台与 Kindle 竖排实时仿真</span>
+            </div>
+            <div class="shot-stage" data-shot="./screenshots/workbench-vertical.png">
+              <img src="./screenshots/workbench-vertical.png" alt="墨韵EPUB 三栏精修工作台" loading="lazy" />
+            </div>
+            <div class="shot-caption">
+              <h3>左目录 · 中精修 · 右真机实时预览</h3>
+              <p>楷体引文、弹窗脚注、简繁转换与古籍竖列即时联动呈现。</p>
+            </div>
+          </div>
 
-        <div class="shot-card" style="margin-bottom:22px;">
-          <div class="shot-bar">
-            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-            <span class="shot-bar-title">墨韵EPUB — 三栏精修工作台与竖排实时渲染实景</span>
-          </div>
-          <div class="shot-stage" data-shot="./screenshots/workbench-vertical.png">
-            <img src="./screenshots/workbench-vertical.png" alt="墨韵EPUB 三栏精修工作台与竖排实时预览" />
-          </div>
-          <div class="shot-caption">
-            <h3>三栏精修 + 右侧 Kindle 竖排实时仿真</h3>
-            <p>自动识别楷体引文、绑定 EPUB 3 弹窗脚注、简繁一键转换，并实时渲染中华书局风格竖排六角括号 ︹…︺ 与右起竖列。</p>
-          </div>
-        </div>
-
-        <div class="shot-card">
-          <div class="shot-bar">
-            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-            <span class="shot-bar-title">启动页 · 书库管理与导入快捷开关</span>
-          </div>
-          <div class="shot-stage" data-shot="./screenshots/welcome-import.png">
-            <img src="./screenshots/welcome-import.png" alt="墨韵EPUB 启动页书库与快捷开关" />
-          </div>
-          <div class="shot-caption">
-            <h3>「识别脚注」与「输出横/竖排」一键切换</h3>
-            <p>左侧液态玻璃书库支持分类、标星与封面替换；右侧直接选择纯离线或云端精排模式。</p>
+          <div class="shot-card">
+            <div class="shot-bar">
+              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+              <span class="shot-bar-title">启动页 · 液态玻璃书库与快捷开关</span>
+            </div>
+            <div class="shot-stage" data-shot="./screenshots/welcome-import.png">
+              <img src="./screenshots/welcome-import.png" alt="墨韵EPUB 启动页书库" loading="lazy" />
+            </div>
+            <div class="shot-caption">
+              <h3>「识别脚注」与「横/竖排输出」一键切换</h3>
+              <p>支持书库分类标星、封面替换，纯离线或云端精排自由选择。</p>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="block" id="features">
+    <!-- VERSION CHANGELOG TIMELINE (v2.2 -> v2.1 -> v2.0) -->
+    <section class="block" id="changelog">
       <div class="container">
-        <div class="sec-head">
-          <div class="sec-tag">CORE CAPABILITIES</div>
-          <h2>为真实读书痛点打磨的六大引擎</h2>
-          <p>所有核心排版能力均经中文学术专著、441 页英文扫描书与现代竖版印刷书实测验证。</p>
+        <div class="sec-head reveal">
+          <div class="sec-tag">RELEASE HISTORY</div>
+          <h2>版本演进时间轴</h2>
+          <p>完整记录墨韵EPUB 从 v2.0 到 v2.2 的每一次大版本打磨，支持查看历史宣传图与对应版本下载。</p>
         </div>
-        <div class="grid-3">
-          <div class="card">
-            <span class="card-num">01</span>
-            <h3>竖版现代印刷书精排</h3>
-            <p>一键选横/竖排；真正竖排直角引号 ﹁﹂/﹃﹄、竖排图注、中华书局风格 ︹…︺、1–2 位数字纵中横与半角标点自动规范。</p>
-          </div>
-          <div class="card">
-            <span class="card-num">02</span>
-            <h3>原页对照 + 单页重识</h3>
-            <p>左侧新增「目录 | 原页对照」校对台，选中段落自动同步 PDF 原页，支持缩放核校与单页一键 PaddleOCR 重识（0 LLM Token）。</p>
-          </div>
-          <div class="card">
-            <span class="card-num">03</span>
-            <h3>百度 OCR 提速 · 极省 Token</h3>
-            <p>原 PDF 切分 2 路并发直传百度 PaddleOCR，搭配 12 页严格按序接力与极简结构精排，兼容思考型模型且不增加 Token 消耗。</p>
-          </div>
-          <div class="card">
-            <span class="card-num">04</span>
-            <h3>脚注省 85%+ Token</h3>
-            <p>启动页独立「识别脚注」开关：关闭直删注码与底注（0 Token）；开启先本地 0 Token 锚定，仅送漏锚条目与同页 2–3 段复核。</p>
-          </div>
-          <div class="card">
-            <span class="card-num">05</span>
-            <h3>英文原版书与字体锁定</h3>
-            <p>自动过滤印刷目录页点线、合并多行英文大章标题、缝合首字下沉与连字符，自动识别英文书并锁定 Times New Roman。</p>
-          </div>
-          <div class="card">
-            <span class="card-num">06</span>
-            <h3>双字体裁剪 + 三栏精修</h3>
-            <p>内置思源宋体与霞鹜文楷开源字体智能子集裁剪，支持 50 步撤回、AI 对话微调、原子断点续传与右起横滚真机预览。</p>
-          </div>
+
+        <div class="timeline">
+          <!-- v2.2.0 -->
+          <article class="tl-item reveal">
+            <span class="tl-dot"></span>
+            <div class="glass-card">
+              <div class="tl-head">
+                <div class="tl-title-group">
+                  <span class="tl-ver">v2.2.0</span>
+                  <span class="tl-badge">最新版</span>
+                  <span class="tl-date">数学排版 · 极简中栏 · 液态玻璃新标</span>
+                </div>
+                <a class="btn btn-glass btn-sm" data-release-tag="v2.2.0" href="#" target="_blank" rel="noopener">查看 v2.2.0 发布页</a>
+              </div>
+              <ul class="tl-list">
+                <li><strong>数学与特殊符号引擎</strong>：精准转换 <code>\overline{P}</code> → <code>P̄</code>、上下标 <code>S₁/Q₂</code>、希腊字母与堆叠真分数，彻底清理 <code>$ P=4 $</code> 外壳并保护真实美元金额；同步过滤「小红书号」「扫描全能王」等社交/扫描水印。</li>
+                <li><strong>全学科按需补字</strong>：补字候选链新增 Arial Unicode、STIXGeneral、Lucida Grande、Apple Symbols，覆盖数学符号、希腊字母、国际音标（IPA）与带声调拉丁字母。</li>
+                <li><strong>中栏极简扁平重构</strong>：去掉双层嵌套边框，改为单层轻卡片 + 色点类型胶囊 + 悬停操作按钮；楷引自带左竖线预览，底部面板收起为居中半透明悬浮胶囊。</li>
+                <li><strong>全新液态玻璃 Logo 与启动动画</strong>：内置浅/深双模式冰川青绿双页图标，打开软件时呈现居中放大拉近柔焦消散入场动画。</li>
+              </ul>
+              <div class="tl-thumbs">
+                <div class="tl-thumb" data-shot="./promo-v2.2/v2.2-01-overview.png"><img src="./promo-v2.2/v2.2-01-overview.png" alt="v2.2 总览" loading="lazy" /></div>
+                <div class="tl-thumb" data-shot="./promo-v2.2/v2.2-02-math.png"><img src="./promo-v2.2/v2.2-02-math.png" alt="v2.2 数学符号" loading="lazy" /></div>
+                <div class="tl-thumb" data-shot="./promo-v2.2/v2.2-03-editor-ui.png"><img src="./promo-v2.2/v2.2-03-editor-ui.png" alt="v2.2 中栏 UI" loading="lazy" /></div>
+                <div class="tl-thumb" data-shot="./promo-v2.2/v2.2-04-logo-splash.png"><img src="./promo-v2.2/v2.2-04-logo-splash.png" alt="v2.2 新 Logo" loading="lazy" /></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- v2.1.0 -->
+          <article class="tl-item reveal">
+            <span class="tl-dot past"></span>
+            <div class="glass-card">
+              <div class="tl-head">
+                <div class="tl-title-group">
+                  <span class="tl-ver">v2.1.0</span>
+                  <span class="tl-badge past">里程碑版本</span>
+                  <span class="tl-date">目录白名单 · 自由分段 · 生僻字补字</span>
+                </div>
+                <a class="btn btn-glass btn-sm" data-release-tag="v2.1.0" href="#" target="_blank" rel="noopener">查看 v2.1.0 发布页</a>
+              </div>
+              <ul class="tl-list">
+                <li><strong>TOC-First 白名单分章 + 纯章内锚点多级目录</strong>：优先读取 PDF 书签与原书印刷目录页锁定分章，章内 H2/H3 写入 <code>nav.xhtml</code> 与 <code>toc.ncx</code> 锚点，Kindle 折叠直达不强行分页，支持 0 Token 按目录重分全书。</li>
+                <li><strong>原生自由分段</strong>：封装原生 <code>NSTextView</code>，支持右键菜单与 <code>⌘↩</code> 按光标/选中位置自动拆为 2–3 段，继承原段落类型并支持 <code>⌘Z</code> 撤回。</li>
+                <li><strong>LaTeX 脱壳与生僻字补字子集</strong>：清理 25+ 种 PaddleOCR 修饰外壳，扩展史学形近错字词表（如《陈余丛考》→《陔余丛考》），自动裁剪缺失生僻字打入 <code>MoYunRareFallback.ttf</code>；EPUB 导入支持多编码探测。</li>
+                <li><strong>网络层 TLS -1200 自愈</strong>：断连自动重建连接池并在直连与代理间互备，同步修复英文首字下沉错位。</li>
+              </ul>
+              <div class="tl-thumbs">
+                <div class="tl-thumb" data-shot="./promo-v2.1/v2.1-01-overview.png"><img src="./promo-v2.1/v2.1-01-overview.png" alt="v2.1 总览" loading="lazy" /></div>
+                <div class="tl-thumb" data-shot="./promo-v2.1/v2.1-02-toc.png"><img src="./promo-v2.1/v2.1-02-toc.png" alt="v2.1 多级目录" loading="lazy" /></div>
+                <div class="tl-thumb" data-shot="./promo-v2.1/v2.1-03-freesplit.png"><img src="./promo-v2.1/v2.1-03-freesplit.png" alt="v2.1 自由分段" loading="lazy" /></div>
+                <div class="tl-thumb" data-shot="./promo-v2.1/v2.1-04-cleanup.png"><img src="./promo-v2.1/v2.1-04-cleanup.png" alt="v2.1 乱码清洗" loading="lazy" /></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- v2.0.0 -->
+          <article class="tl-item reveal">
+            <span class="tl-dot past"></span>
+            <div class="glass-card">
+              <div class="tl-head">
+                <div class="tl-title-group">
+                  <span class="tl-ver">v2.0.0</span>
+                  <span class="tl-badge past">架构奠基版</span>
+                  <span class="tl-date">现代竖版精排 · 原页对照 · 极省 Token 管线</span>
+                </div>
+                <a class="btn btn-glass btn-sm" data-release-tag="v2.0.0" href="#" target="_blank" rel="noopener">查看 v2.0.0 发布页</a>
+              </div>
+              <ul class="tl-list">
+                <li><strong>现代竖版印刷书精排</strong>：修正真正竖排直角引号 <code>﹁﹂/﹃﹄</code>、竖排图注、中华书局六角括号与纵中横，完整兼容 Kindle、Apple Books、微信读书与 Kobo。</li>
+                <li><strong>原页对照校对台</strong>：左侧新增「目录 | 原页对照」视图，选中段落自动定位 PDF 原页，支持缩放与单页一键 PaddleOCR 重识。</li>
+                <li><strong>极简高并发管线</strong>：专精百度 PaddleOCR + 极简结构文本精排，启动页独立「识别脚注」与「横/竖排输出」开关，脚注环节直降 85%+ Token。</li>
+              </ul>
+            </div>
+          </article>
         </div>
       </div>
     </section>
 
-    <section class="block soft" id="guide">
+    <!-- QUICK START -->
+    <section class="block" id="guide">
       <div class="container">
-        <div class="sec-head">
+        <div class="sec-head reveal">
           <div class="sec-tag">QUICK START</div>
           <h2>三步把扫描 PDF 变成 Kindle 精排书</h2>
-          <p>纯本地桌面应用，所有 API Key 与书籍工程文件均只保存在你的 Mac 本机。</p>
+          <p>纯本地桌面应用，所有 API Key 与书籍工程仅保存在你的 Mac 本机。</p>
         </div>
-        <div class="grid-3">
-          <div class="card step-card">
-            <span class="card-num">STEP 1</span>
+        <div class="grid-3 reveal">
+          <div class="glass-card">
+            <span class="step-num">STEP 01</span>
             <h3>下载并拖入 PDF / EPUB</h3>
-            <p>解压安装包将「墨韵EPUB.app」拖入应用程序。在启动页可按需开启「识别脚注」并选择「输出横排」或「输出竖排」。</p>
+            <p>解压后将「墨韵EPUB.app」拖入应用程序。启动页可按需开启「识别脚注」并选择横排或竖排输出。</p>
           </div>
-          <div class="card step-card">
-            <span class="card-num">STEP 2</span>
+          <div class="glass-card">
+            <span class="step-num">STEP 02</span>
             <h3>离线解析或云端精排</h3>
-            <p>文字版或轻量扫描书可直接用免费纯离线模式；复杂古籍与学术书可在顶部「API 设置」填入自己的 PaddleOCR 与 DeepSeek Key。</p>
+            <p>文字版 PDF 可直接用免费纯离线模式；复杂扫描书可在顶部「API 设置」填入自己的 PaddleOCR 与 DeepSeek Key。</p>
           </div>
-          <div class="card step-card">
-            <span class="card-num">STEP 3</span>
-            <h3>三栏微调并导出 EPUB</h3>
-            <p>在右侧 Kindle 真机预览中核对字体、弹窗脚注与竖排效果，确认无误后一键导出 EPUB 3，通过 Send to Kindle 或 USB 传书。</p>
+          <div class="glass-card">
+            <span class="step-num">STEP 03</span>
+            <h3>三栏微调并导出 EPUB 3</h3>
+            <p>在右侧 Kindle 实时仿真中核对公式、脚注与字体效果，一键导出 EPUB 3 传书至 Kindle。</p>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- FAQ -->
     <section class="block" id="faq">
       <div class="container">
-        <div class="sec-head">
+        <div class="sec-head reveal">
           <div class="sec-tag">FAQ</div>
           <h2>常见问题</h2>
         </div>
-        <div class="faq-list">
+        <div class="faq-list reveal">
           <details class="faq-item" open>
             <summary>我的 API Key 和 PDF 书籍会上传到开发者服务器吗？</summary>
             <p>绝不会。墨韵EPUB 是纯本地运行的 macOS 原生应用，没有后端中转服务器。你的 API Key 仅存在本机偏好设置中，请求直连你所配置的官方接口。</p>
@@ -253,29 +436,30 @@
       </div>
     </section>
 
-    <section class="block soft" id="sponsor">
+    <!-- SPONSOR & CONTACT -->
+    <section class="block" id="sponsor">
       <div class="container">
-        <div class="sec-head">
+        <div class="sec-head reveal">
           <div class="sec-tag">SUPPORT &amp; CONTACT</div>
           <h2>赞赏支持与反馈交流</h2>
         </div>
-        <div class="grid-2">
-          <div class="card sponsor-box">
+        <div class="grid-2 reveal">
+          <div class="glass-card sponsor-box">
             <h3>请作者喝杯咖啡</h3>
             <div class="qr-frame" id="qr-container">
-              <span>将你的微信/支付宝赞赏码命名为 <strong>sponsor.png</strong> 放入 docs/ 文件夹后自动显示</span>
+              <span>赞赏码加载中…</span>
             </div>
             <p id="sponsor-caption" style="font-size:13px;color:var(--muted);"></p>
           </div>
-          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
+          <div class="glass-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
             <div>
               <h3>反馈问题与联系作者</h3>
-              <p style="margin-top:8px;">遇到排版特殊样例、古籍版式建议或新功能想法，欢迎通过以下渠道联系我：</p>
-              <p style="margin-top:12px;color:var(--ink);font-weight:500;" id="contact-text"></p>
+              <p style="margin-top:8px;">遇到排版特殊样例、数学符号兼容建议或新功能想法，欢迎通过以下渠道联系我：</p>
+              <p style="margin-top:12px;color:var(--ink);font-weight:600;" id="contact-text"></p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <a class="btn btn-secondary btn-sm" id="issues-link" href="#" target="_blank" rel="noopener">前往 GitHub Issues 提建议</a>
-              <a class="btn btn-secondary btn-sm" id="releases-link" href="#" target="_blank" rel="noopener">查看全部历史版本</a>
+              <a class="btn btn-glass btn-sm" id="issues-link" href="#" target="_blank" rel="noopener">前往 GitHub Issues 提建议</a>
+              <a class="btn btn-glass btn-sm" id="releases-link" href="#" target="_blank" rel="noopener">查看全部历史版本</a>
             </div>
             <p style="font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:12px;">
               版权声明：本软件面向个人免费使用，保留全部源代码与品牌版权（All Rights Reserved），严禁二次打包、套壳分发或商业售卖。
@@ -287,12 +471,15 @@
   </main>
 
   <div class="lightbox" id="lightbox">
-    <img id="lightbox-img" src="" alt="放大预览" />
+    <img id="lightbox-img" src="" alt="全屏放大预览" />
   </div>
 
   <footer>
     <div class="container foot-inner">
-      <span>© 2026 墨韵 EPUB (MoYunEPUB) · All Rights Reserved</span>
+      <span class="foot-brand">
+        <img src="./assets/logo-light.png" alt="墨韵 EPUB" />
+        <span>© 2026 墨韵 EPUB (MoYunEPUB) · All Rights Reserved</span>
+      </span>
       <span>内置开源字体遵循 SIL OFL 1.1（思源宋体 / 霞鹜文楷）· fontTools (MIT)</span>
     </div>
   </footer>
@@ -310,6 +497,10 @@
       document.getElementById("releases-link").href = ghBase + "/releases";
       document.getElementById("contact-text").textContent = "作者：" + (cfg.authorName || owner) + " · " + (cfg.contactHint || "");
       document.getElementById("sponsor-caption").textContent = cfg.sponsorCaption || "";
+
+      document.querySelectorAll("[data-release-tag]").forEach(function (el) {
+        el.href = ghBase + "/releases/tag/" + el.getAttribute("data-release-tag");
+      });
 
       const mirrorBtn = document.getElementById("mirror-download");
       if (cfg.mirrorDownloadUrl) {
@@ -331,54 +522,83 @@
         img.src = cfg.sponsorImagePath;
       }
 
+      // Lightbox
       const lightbox = document.getElementById("lightbox");
       const lightboxImg = document.getElementById("lightbox-img");
       lightbox.addEventListener("click", function () { lightbox.classList.remove("show"); });
-
-      document.querySelectorAll(".shot-stage[data-shot], .promo-card[data-shot]").forEach(function (stage) {
-        const src = stage.getAttribute("data-shot");
-        const existingImg = stage.querySelector("img");
-        if (existingImg) {
-          stage.addEventListener("click", function () {
-            lightboxImg.src = existingImg.src;
-            lightbox.classList.add("show");
-          });
-          return;
-        }
-        const probe = new Image();
-        probe.onload = function () {
-          stage.innerHTML = "";
-          probe.alt = "墨韵EPUB 真实运行截图";
-          stage.appendChild(probe);
-          stage.addEventListener("click", function () {
-            lightboxImg.src = probe.src;
-            lightbox.classList.add("show");
-          });
-        };
-        probe.src = src;
+      document.querySelectorAll("[data-shot]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          lightboxImg.src = el.getAttribute("data-shot");
+          lightbox.classList.add("show");
+        });
       });
 
+      // 4-Mode Kindle Simulator
       const tabs = document.querySelectorAll(".tab-btn");
       const panes = {
+        math: document.getElementById("pane-math"),
         vertical: document.getElementById("pane-vertical"),
         horizontal: document.getElementById("pane-horizontal"),
         english: document.getElementById("pane-english")
       };
+      const fnTexts = {
+        math: "[1] 均衡价格 P̄=4 与弹性分式均采用原生 HTML/CSS 排版，在 Kindle 上随字号无损缩放，告别 $ \\overline{P}=4 $ 乱码外壳。",
+        v: "[1] 参见《旧唐书·魏徵传》卷七十一，中华书局点校本，第 2561 页。导出 EPUB 3 在 Kindle 上点按注码即可弹出浮窗。",
+        h: "[1] 参见《旧唐书·魏徵传》卷七十一，中华书局点校本，第 2561 页。支持楷体大段引文与弹窗脚注联动。"
+      };
+      const popup = document.getElementById("fn-popup");
+      const popupBody = document.getElementById("fn-popup-body");
+
       tabs.forEach(function (btn) {
         btn.addEventListener("click", function () {
           tabs.forEach(function (b) { b.classList.remove("active"); });
           Object.values(panes).forEach(function (p) { p.classList.remove("active"); });
           btn.classList.add("active");
           panes[btn.dataset.tab].classList.add("active");
-          document.getElementById("fn-popup").classList.remove("show");
+          popup.classList.remove("show");
+        });
+      });
+      document.querySelectorAll("[data-open-fn]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          popupBody.textContent = fnTexts[btn.getAttribute("data-open-fn")] || fnTexts.math;
+          popup.classList.add("show");
+        });
+      });
+      document.getElementById("close-fn").addEventListener("click", function () { popup.classList.remove("show"); });
+
+      // Before / After Comparison Switcher
+      const cmpBtns = document.querySelectorAll(".cmp-btn");
+      const cmpPanels = {
+        math: document.getElementById("cmp-math"),
+        toc: document.getElementById("cmp-toc"),
+        ui: document.getElementById("cmp-ui")
+      };
+      cmpBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          cmpBtns.forEach(function (b) { b.classList.remove("active"); });
+          Object.values(cmpPanels).forEach(function (p) { p.classList.remove("active"); });
+          btn.classList.add("active");
+          cmpPanels[btn.dataset.cmp].classList.add("active");
         });
       });
 
-      const popup = document.getElementById("fn-popup");
-      document.getElementById("open-fn-v").addEventListener("click", function () { popup.classList.add("show"); });
-      document.getElementById("open-fn-h").addEventListener("click", function () { popup.classList.add("show"); });
-      document.getElementById("close-fn").addEventListener("click", function () { popup.classList.remove("show"); });
+      // Scroll Reveal
+      const reveals = document.querySelectorAll(".reveal");
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) {
+              e.target.classList.add("visible");
+              io.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        reveals.forEach(function (el) { io.observe(el); });
+      } else {
+        reveals.forEach(function (el) { el.classList.add("visible"); });
+      }
 
+      // Live Latest Release Fetch
       const primaryBtn = document.getElementById("primary-download");
       const navBtn = document.getElementById("nav-download");
       primaryBtn.href = ghBase + "/releases/latest";
