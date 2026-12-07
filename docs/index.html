@@ -4,18 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>墨韵 EPUB（MoYunEPUB）— 专为 Kindle 打造的 macOS 精排工具</title>
+  <link rel="icon" type="image/png" href="./assets/logo-light.png" />
+  <link rel="apple-touch-icon" href="./assets/logo-light.png" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="nav">
     <div class="container nav-inner">
       <a class="brand" href="#">
-        <span class="seal-mini">墨韵</span>
+        <img class="brand-logo" src="./assets/logo-light.png" alt="墨韵 EPUB 液态玻璃 Logo" />
         <span>墨韵 EPUB</span>
-        <span class="ver-pill" id="nav-version">v2.1.0</span>
+        <span class="ver-pill" id="nav-version">v2.2.0</span>
       </a>
       <nav class="nav-links">
-        <a href="#whats-new">v2.1 新特性</a>
+        <a href="#whats-new">v2.2 新特性</a>
         <a href="#showcase">真实运行效果</a>
         <a href="#features">核心亮点</a>
         <a href="#guide">使用教程</a>
@@ -33,7 +35,7 @@
           <div class="eyebrow">macOS Native · Apple Silicon · EPUB 3.0</div>
           <h1>出版级中英与竖版 EPUB<span>真正落地 Kindle</span></h1>
           <p class="hero-desc">
-            专为人文社科、历史专著、英文原版扫描书与现代竖版印刷书打造的桌面精排工作台。v2.1 全面升级目录优先精准分章、章内锚点多级目录、原生右键自由分段、全家族乱码脱壳与生僻字自动补字。
+            专为人文社科、经济理工教材、英文原版扫描书与现代竖版印刷书打造的桌面精排工作台。v2.2 全新升级数学与特殊符号 HTML/CSS 排版、中栏极简扁平重构、液态玻璃新徽标与启动动画。
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" id="primary-download" href="#">
@@ -44,7 +46,7 @@
             </a>
           </div>
           <div class="release-meta">
-            <span id="release-ver-text">当前版本：v2.1.0</span>
+            <span id="release-ver-text">当前版本：v2.2.0</span>
             <span id="release-size-text">支持 macOS 14.0+ (M 系列芯片)</span>
             <span id="release-date-text">免费个人使用 · 零隐私上传</span>
           </div>
@@ -92,22 +94,22 @@
     <section class="block" id="whats-new">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-tag">WHAT'S NEW IN v2.1</div>
-          <h2>v2.1 重大更新图解</h2>
-          <p>点击任意宣传卡可全屏放大查看：目录白名单分章、原生自由分段、LaTeX 脱壳与生僻字按需补字子集。</p>
+          <div class="sec-tag">WHAT'S NEW IN v2.2</div>
+          <h2>v2.2 重大更新图解</h2>
+          <p>点击任意宣传卡可全屏放大查看：数学与特殊符号引擎、中栏极简扁平重构、全新液态玻璃 Logo 与启动动画。</p>
         </div>
         <div class="promo-grid">
-          <div class="promo-card" data-shot="./promo-v2.1/v2.1-01-overview.png">
-            <img src="./promo-v2.1/v2.1-01-overview.png" alt="墨韵EPUB v2.1 更新总览" loading="lazy" />
+          <div class="promo-card" data-shot="./promo-v2.2/v2.2-01-overview.png">
+            <img src="./promo-v2.2/v2.2-01-overview.png" alt="墨韵EPUB v2.2 更新总览" loading="lazy" />
           </div>
-          <div class="promo-card" data-shot="./promo-v2.1/v2.1-02-toc.png">
-            <img src="./promo-v2.1/v2.1-02-toc.png" alt="以原书目录为准 · 多级锚点目录" loading="lazy" />
+          <div class="promo-card" data-shot="./promo-v2.2/v2.2-02-math.png">
+            <img src="./promo-v2.2/v2.2-02-math.png" alt="数学与特殊符号引擎 · Kindle 原生排版" loading="lazy" />
           </div>
-          <div class="promo-card" data-shot="./promo-v2.1/v2.1-03-freesplit.png">
-            <img src="./promo-v2.1/v2.1-03-freesplit.png" alt="原生右键与快捷键自由分段" loading="lazy" />
+          <div class="promo-card" data-shot="./promo-v2.2/v2.2-03-editor-ui.png">
+            <img src="./promo-v2.2/v2.2-03-editor-ui.png" alt="中栏极简扁平 UI 重构" loading="lazy" />
           </div>
-          <div class="promo-card" data-shot="./promo-v2.1/v2.1-04-cleanup.png">
-            <img src="./promo-v2.1/v2.1-04-cleanup.png" alt="消灭乱码与豆腐块 · 生僻字自动补字" loading="lazy" />
+          <div class="promo-card" data-shot="./promo-v2.2/v2.2-04-logo-splash.png">
+            <img src="./promo-v2.2/v2.2-04-logo-splash.png" alt="全新液态玻璃 Logo 与启动动画" loading="lazy" />
           </div>
         </div>
       </div>
@@ -385,7 +387,7 @@
       fetch(apiLatest)
         .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
         .then(function (data) {
-          const tag = data.tag_name || cfg.fallbackVersion || "v2.1.0";
+          const tag = data.tag_name || cfg.fallbackVersion || "v2.2.0";
           const zipAsset = (data.assets || []).find(function (a) { return a.name && a.name.endsWith(".zip"); }) || (data.assets || [])[0];
           const dlUrl = zipAsset ? zipAsset.browser_download_url : (data.html_url || (ghBase + "/releases/latest"));
           primaryBtn.href = dlUrl;
@@ -402,7 +404,7 @@
           }
         })
         .catch(function () {
-          const fb = cfg.fallbackVersion || "v2.1.0";
+          const fb = cfg.fallbackVersion || "v2.2.0";
           primaryBtn.textContent = "前往下载 macOS 版 (" + fb + ")";
         });
     })();
