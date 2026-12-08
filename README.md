@@ -39,7 +39,7 @@
 
 - **现代竖版印刷书排版全面打磨**：
   - 彻底修正竖排直角引号（统一转为真正竖排 `﹁﹂` / `﹃﹄` 并回退思源宋体字形，兼容 `楷体_GB2312`）、竖排插图图注（`<figcaption>` 保持竖列右起），并自动将中文语境下 OCR 误识的半角 `, : ; ? !` 规范为全角中文标点。
-  - 启动页一键切换「输出横排 / 输出竖排」，导出自动写入 Kindle `primary-writing-mode` 与标准 `page-progression-direction="rtl"`，兼容 **Kindle / Apple Books / 微信读书 / Kobo**。
+  - 启动页一键切换「输出横排 / 输出竖排」，导出自动写入 Kindle `primary-writing-mode` 与标准 `page-progression-direction="rtl"`，兼容 **Kindle / Apple Books / Kobo**。
 - **左侧新增「原页对照」校对台与单页重识**：
   - 左侧栏新增 `目录 | 原页对照` 切换：选中正文段落自动跳转对应 PDF 原页，支持缩放核校，并可一键调用 **PaddleOCR 重识本页**（0 LLM Token，支持 `⌘Z` 撤回）。
 - **全链路精简提速（零额外 Token 消耗）**：
