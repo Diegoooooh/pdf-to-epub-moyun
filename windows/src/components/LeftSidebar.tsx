@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { ChevronDown, ChevronRight, ListTree, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ListTree,
+  RefreshCw,
+  ZoomIn,
+  ZoomOut
+} from "lucide-react";
 import { BookProject } from "../types";
 
 interface Props {
@@ -13,6 +21,7 @@ interface Props {
   onOpenTOCResplit: () => void;
   pagePreviewB64: string;
   currentPageNum: number;
+  onChangePageNum: (pageNum: number) => void;
   onReOCRSinglePage: (pageNum: number) => void;
 }
 
@@ -27,10 +36,12 @@ export const LeftSidebar: React.FC<Props> = ({
   onOpenTOCResplit,
   pagePreviewB64,
   currentPageNum,
+  onChangePageNum,
   onReOCRSinglePage
 }) => {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [zoom, setZoom] = useState<number>(1.0);
+  const totalPages = Math.max(1, project.pageCount || 1);
 
   return (
     <aside className="col-left">
@@ -85,7 +96,10 @@ export const LeftSidebar: React.FC<Props> = ({
         </button>
         <button
           className={`left-tab ${leftTab === "page" ? "active" : ""}`}
-          onClick={() => onChangeLeftTab("page")}
+          onClick={() => {
+            onChangeLeftTab("page");
+            onChangePageNum(currentPageNum || 1);
+          }}
         >
           原页对照
         </button>
@@ -155,17 +169,37 @@ export const LeftSidebar: React.FC<Props> = ({
       ) : (
         <div className="page-preview-box">
           <div className="page-preview-toolbar">
-            <span>第 {currentPageNum} 页</span>
-            <div style={{ display: "flex", gap: 4 }}>
-              <button className="icon-btn" onClick={() => setZoom((z) => Math.max(0.6, z - 0.15))}>
+            <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <button
+                className="icon-btn"
+                disabled={currentPageNum <= 1}
+                title="上一页"
+                onClick={() => onChangePageNum(Math.max(1, currentPageNum - 1))}
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span style={{ fontSize: 12, fontWeight: 600, minWidth: 54, textAlign: "center" }}>
+                {currentPageNum} / {totalPages}
+              </span>
+              <button
+                className="icon-btn"
+                disabled={currentPageNum >= totalPages}
+                title="下一页"
+                onClick={() => onChangePageNum(Math.min(totalPages, currentPageNum + 1))}
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+            <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
+              <button className="icon-btn" title="缩小" onClick={() => setZoom((z) => Math.max(0.6, z - 0.15))}>
                 <ZoomOut size={13} />
               </button>
-              <button className="icon-btn" onClick={() => setZoom((z) => Math.min(2.2, z + 0.15))}>
+              <button className="icon-btn" title="放大" onClick={() => setZoom((z) => Math.min(2.2, z + 0.15))}>
                 <ZoomIn size={13} />
               </button>
               <button
                 className="btn btn-sm"
-                title="调用 PaddleOCR 单独重识本页（0 LLM Token）"
+                title="调用百度 PaddleOCR 单独重识本页（0 LLM Token）"
                 onClick={() => onReOCRSinglePage(currentPageNum)}
               >
                 <RefreshCw size={12} /> 重识本页
@@ -177,11 +211,13 @@ export const LeftSidebar: React.FC<Props> = ({
               <img
                 src={`data:image/png;base64,${pagePreviewB64}`}
                 style={{ width: `${Math.round(zoom * 100)}%` }}
-                alt="PDF 原页"
+                alt={`PDF 第 ${currentPageNum} 页`}
               />
             ) : (
               <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 32 }}>
-                点击中间栏任意段落，此处自动同步对应 PDF 原页
+                {project.sourcePath.toLowerCase().endsWith(".pdf")
+                  ? "正在加载 PDF 原页图像..."
+                  : "当前工程为 EPUB 导入，无原始 PDF 页面"}
               </p>
             )}
           </div>

@@ -15,10 +15,14 @@ from typing import Any, Dict
 
 from ai_pipeline import (
     call_paddle_ocr_single_page,
+    fetch_llm_models,
+    fetch_paddle_models,
     get_job_status,
     pause_job,
     start_cloud_pipeline_job,
     test_api_connection,
+    test_llm_connection,
+    test_paddle_connection,
 )
 from epub_builder import export_project_to_epub, resolve_fonts_dir
 from fidelity import (
@@ -180,6 +184,14 @@ class EngineHandler(BaseHTTPRequestHandler):
                 self._send_json(200, save_settings(data))
             elif p == "/api/settings/test":
                 self._send_json(200, test_api_connection(data.get("api", {})))
+            elif p == "/api/settings/fetch_paddle_models":
+                self._send_json(200, fetch_paddle_models(data.get("api", {})))
+            elif p == "/api/settings/test_paddle":
+                self._send_json(200, test_paddle_connection(data.get("api", {})))
+            elif p == "/api/settings/fetch_llm_models":
+                self._send_json(200, fetch_llm_models(data.get("api", {})))
+            elif p == "/api/settings/test_llm":
+                self._send_json(200, test_llm_connection(data.get("api", {})))
             elif p == "/api/folders/create":
                 self._send_json(200, create_folder(data.get("name", ""), data.get("color", "teal")))
             elif p == "/api/folders/delete":

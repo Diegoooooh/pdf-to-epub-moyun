@@ -10,6 +10,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
+DEFAULT_PADDLE_URL = "https:" + "//paddleocr.aistudio-app.com/api/v2/ocr/jobs"
+DEFAULT_DEEPSEEK_URL = "https:" + "//api.deepseek.com"
+
+
 def get_app_data_dir() -> Path:
     base = os.environ.get("APPDATA")
     if base:
@@ -23,15 +27,28 @@ def get_app_data_dir() -> Path:
 
 
 DEFAULT_API_SETTINGS: Dict[str, Any] = {
-    "paddleApiUrl": "",
+    # Tab 0: Baidu AI Studio PaddleOCR (1:1 macOS GeminiAPIConfig)
+    "paddleApiUrl": DEFAULT_PADDLE_URL,
     "paddleToken": "",
-    "paddleConcurrency": 2,
+    "paddleModel": "PaddleOCR-VL-1.6",
+    "paddleConcurrency": 1,
     "paddlePagesPerBatch": 10,
+    "paddleBypassSystemProxy": True,
+    # Tab 1: Text Polish LLM
     "llmProvider": "deepseek",
-    "llmBaseUrl": "",
+    "llmBaseUrl": DEFAULT_DEEPSEEK_URL,
     "llmApiKey": "",
     "llmModel": "deepseek-chat",
+    "llmBypassSystemProxy": False,
+    "llmConcurrency": 3,
     "llmPagesPerBatch": 12,
+    "textPolishTokenMode": "minimalStructure",
+    # 5 Polish Feature Toggles
+    "enableAutoTOCSplitting": True,
+    "enableOCRCorrection": True,
+    "enableFootnoteExtraction": True,
+    "enableKaitiDetection": True,
+    "enableClutterRemoval": True,
 }
 
 DEFAULT_TYPESETTING: Dict[str, Any] = {
@@ -68,6 +85,12 @@ def load_settings() -> Dict[str, Any]:
     root = get_app_data_dir()
     saved = _read_json(root / "settings.json", {})
     api = {**DEFAULT_API_SETTINGS, **saved.get("api", {})}
+    if not (api.get("paddleApiUrl") or "").strip():
+        api["paddleApiUrl"] = DEFAULT_PADDLE_URL
+    if not (api.get("paddleModel") or "").strip():
+        api["paddleModel"] = "PaddleOCR-VL-1.6"
+    if not (api.get("llmBaseUrl") or "").strip():
+        api["llmBaseUrl"] = DEFAULT_DEEPSEEK_URL
     ts = {**DEFAULT_TYPESETTING, **saved.get("typesetting", {})}
     return {"api": api, "typesetting": ts}
 

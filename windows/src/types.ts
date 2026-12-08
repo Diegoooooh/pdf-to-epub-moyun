@@ -75,13 +75,23 @@ export interface BookFolder {
 export interface APISettings {
   paddleApiUrl: string;
   paddleToken: string;
+  paddleModel: string;
   paddleConcurrency: number;
   paddlePagesPerBatch: number;
+  paddleBypassSystemProxy: boolean;
   llmProvider: "deepseek" | "gemini" | "openai";
   llmBaseUrl: string;
   llmApiKey: string;
   llmModel: string;
+  llmBypassSystemProxy: boolean;
+  llmConcurrency: number;
   llmPagesPerBatch: number;
+  textPolishTokenMode: "minimalStructure" | "fullTextProofread";
+  enableAutoTOCSplitting: boolean;
+  enableOCRCorrection: boolean;
+  enableFootnoteExtraction: boolean;
+  enableKaitiDetection: boolean;
+  enableClutterRemoval: boolean;
 }
 
 export interface TypesettingSettings {

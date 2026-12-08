@@ -48,13 +48,23 @@ const DEFAULT_SETTINGS: AppSettings = {
   api: {
     paddleApiUrl: "",
     paddleToken: "",
-    paddleConcurrency: 2,
+    paddleModel: "PaddleOCR-VL-1.6",
+    paddleConcurrency: 1,
     paddlePagesPerBatch: 10,
+    paddleBypassSystemProxy: true,
     llmProvider: "deepseek",
     llmBaseUrl: "",
     llmApiKey: "",
     llmModel: "deepseek-chat",
-    llmPagesPerBatch: 12
+    llmBypassSystemProxy: false,
+    llmConcurrency: 3,
+    llmPagesPerBatch: 12,
+    textPolishTokenMode: "minimalStructure",
+    enableAutoTOCSplitting: true,
+    enableOCRCorrection: true,
+    enableFootnoteExtraction: true,
+    enableKaitiDetection: true,
+    enableClutterRemoval: true
   },
   typesetting: {
     template: "academic",
@@ -258,6 +268,11 @@ export default function App() {
       });
       if (!selected || Array.isArray(selected)) return;
       if (cloudMode) {
+        if (!settings.api.paddleToken.trim()) {
+          setShowAPIModal(true);
+          setStatusMsg("请先在「API 设置 → OCR 接口」填写百度 PaddleOCR 访问令牌");
+          return;
+        }
         const res = await enginePost<{ jobId: string }>(engineBase, "/api/import_pdf_cloud", {
           path: selected,
           isVertical: settings.typesetting.isVertical,
@@ -276,8 +291,15 @@ export default function App() {
         setChapterIdx(0);
         setUndoStack([]);
         setRedoStack([]);
+        setPagePreviewB64("");
+        setCurrentPageNum(1);
         refreshBootstrap();
-        setStatusMsg(`导入完成：共 ${proj.chapters.length} 章`);
+        const totalBlks = proj.chapters.reduce((acc, c) => acc + c.blocks.length, 0);
+        setStatusMsg(
+          totalBlks === 0
+            ? "纯离线未提取到文字层（疑似扫描版 PDF），请返回首页点击「云端 PaddleOCR + AI 精排」导入"
+            : `离线导入完成：共 ${proj.chapters.length} 章，${totalBlks} 段`
+        );
       }
     } catch (err) {
       setStatusMsg(`导入失败：${String(err)}`);
@@ -378,7 +400,19 @@ export default function App() {
           <button className="icon-btn" title="API 与云端设置" onClick={() => setShowAPIModal(true)}>
             <KeyRound size={15} />
           </button>
-          {statusMsg && <span className="status-inline">{statusMsg}</span>}
+          {statusMsg && (
+            <span
+              className="status-inline"
+              title={statusMsg}
+              style={{ cursor: "pointer", userSelect: "text" }}
+              onClick={() => {
+                navigator.clipboard?.writeText(statusMsg).catch(() => {});
+                window.alert(statusMsg);
+              }}
+            >
+              {statusMsg}
+            </span>
+          )}
         </div>
 
         <div className="topbar-actions">
@@ -481,6 +515,7 @@ export default function App() {
             }}
             pagePreviewB64={pagePreviewB64}
             currentPageNum={currentPageNum}
+            onChangePageNum={(pno) => loadPagePreview(pno)}
             onReOCRSinglePage={async (pno) => {
               try {
                 setStatusMsg(`正在调用 PaddleOCR 重识第 ${pno} 页...`);
@@ -800,8 +835,8 @@ export default function App() {
       {showAPIModal && (
         <APISettingsModal
           api={settings.api}
+          engineBase={engineBase}
           onSave={saveAPISettings}
-          onTest={(api) => enginePost(engineBase, "/api/settings/test", { api })}
           onClose={() => setShowAPIModal(false)}
         />
       )}

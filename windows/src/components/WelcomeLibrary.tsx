@@ -74,7 +74,7 @@ export const WelcomeLibrary: React.FC<Props> = ({
   }, [library, category, search]);
 
   const selectedEntry = library.find((e) => e.id === selectedID) ?? null;
-  const hasCloudReady = Boolean(apiSettings.llmApiKey && apiSettings.llmBaseUrl);
+  const hasCloudReady = Boolean(apiSettings.llmApiKey);
 
   return (
     <main className="welcome-split">
@@ -322,11 +322,11 @@ export const WelcomeLibrary: React.FC<Props> = ({
                 目录白名单分章 · 数学公式 HTML/CSS 无损排版 · 自由分段 · 全学科按需补字子集
               </p>
               <div className="welcome-btns">
-                <button className="btn btn-primary" onClick={() => onImportPDF(false)}>
-                  <FileUp size={15} /> 纯离线导入 PDF
+                <button className="btn btn-primary" onClick={() => onImportPDF(true)}>
+                  <Cloud size={15} /> 云端 PaddleOCR + AI 精排
                 </button>
-                <button className="btn" onClick={() => onImportPDF(true)}>
-                  <Cloud size={15} /> 云端 OCR + AI 精排
+                <button className="btn" onClick={() => onImportPDF(false)}>
+                  <FileUp size={15} /> 纯离线极速导入 PDF
                 </button>
                 <button className="btn" onClick={onImportEPUB}>
                   <BookOpen size={15} /> 导入已有 EPUB
@@ -357,8 +357,13 @@ export const WelcomeLibrary: React.FC<Props> = ({
               <div>
                 <strong>当前云端引擎：</strong>
                 <span>
-                  {apiSettings.paddleToken ? "百度 PaddleOCR 已就绪" : "PaddleOCR 未配置"} ·{" "}
-                  {hasCloudReady ? `${apiSettings.llmProvider.toUpperCase()} (${apiSettings.llmModel})` : "AI 精排未配置"}
+                  {apiSettings.paddleToken
+                    ? `百度 PaddleOCR · ${apiSettings.paddleModel || "PaddleOCR-VL-1.6"}`
+                    : "PaddleOCR 未配置"}{" "}
+                  ·{" "}
+                  {hasCloudReady
+                    ? `${apiSettings.llmProvider.toUpperCase()} · ${apiSettings.llmModel}`
+                    : "文本 AI 未配置"}
                 </span>
               </div>
               <button className="btn btn-sm" onClick={onOpenAPISettings}>
