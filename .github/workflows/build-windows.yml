@@ -1,0 +1,83 @@
+name: Build Windows setup.exe
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach setup.exe to this GitHub Release tag (e.g. v2.3.0)"
+        required: false
+        default: "v2.3.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build Python Engine Sidecar
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r engine\requirements.txt
+          python -m PyInstaller --onefile --noconsole --paths "engine" --name "moyun-engine-x86_64-pc-windows-msvc" --distpath "src-tauri\binaries" engine\moyun_engine.py
+
+      - name: Build Tauri NSIS setup.exe
+        shell: pwsh
+        run: |
+          npm install
+          npm run tauri build -- --bundles nsis
+
+      - name: Package setup.exe & SHA256
+        id: pkg
+        shell: pwsh
+        run: |
+          $ver = (Get-Content package.json | ConvertFrom-Json).version
+          $nsisDir = "src-tauri\target\release\bundle\nsis"
+          $exe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $exe) { throw "setup.exe not found in $nsisDir" }
+          $outExe = "MoYunEPUB-Setup-$ver-x64.exe"
+          Copy-Item $exe.FullName -Destination $outExe -Force
+          $hash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLower()
+          "$hash  $outExe" | Out-File -FilePath "$outExe.sha256" -Encoding ascii
+          echo "exe_name=$outExe" >> $env:GITHUB_OUTPUT
+          echo "sha_name=$outExe.sha256" >> $env:GITHUB_OUTPUT
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Upload setup.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoYunEPUB-Windows-Setup-${{ steps.pkg.outputs.version }}
+          path: |
+            windows/${{ steps.pkg.outputs.exe_name }}
+            windows/${{ steps.pkg.outputs.sha_name }}
+
+      - name: Attach setup.exe to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event.inputs.release_tag }}" -ne "") { "${{ github.event.inputs.release_tag }}" } else { "${{ github.ref_name }}" }
+          gh release upload $tag "${{ steps.pkg.outputs.exe_name }}" "${{ steps.pkg.outputs.sha_name }}" --clobber

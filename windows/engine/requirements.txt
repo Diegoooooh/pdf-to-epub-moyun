@@ -1,0 +1,6 @@
+PyMuPDF>=1.24.9
+fonttools>=4.53.0
+chardet>=5.2.0
+httpx>=0.27.2
+opencc-python-reimplemented>=0.1.7
+pyinstaller>=6.10.0

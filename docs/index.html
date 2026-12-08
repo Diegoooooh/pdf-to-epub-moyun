@@ -618,29 +618,44 @@
         reveals.forEach(function (el) { el.classList.add("visible"); });
       }
 
-      // Live Latest Release Fetch
+      // Live Latest Release Fetch with OS-aware Routing (macOS .dmg / Windows setup.exe)
       const primaryBtn = document.getElementById("primary-download");
       const navBtn = document.getElementById("nav-download");
+      const isWindows = /Windows|Win32|Win64|WOW64/i.test(navigator.userAgent || "");
       primaryBtn.href = ghBase + "/releases/latest";
       navBtn.href = ghBase + "/releases/latest";
+      if (isWindows) {
+        primaryBtn.textContent = "下载 Windows 正式版（加载最新中…）";
+      }
 
       fetch(apiLatest)
         .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
         .then(function (data) {
           const tag = data.tag_name || cfg.fallbackVersion || "v2.3.0";
           const assets = data.assets || [];
-          const primaryAsset = assets.find(function (a) { return a.name && a.name.endsWith(".dmg"); })
-            || assets.find(function (a) { return a.name && a.name.endsWith(".zip"); })
-            || assets[0];
+          const winAsset = assets.find(function (a) { return a.name && /\.exe$/i.test(a.name); });
+          const macAsset = assets.find(function (a) { return a.name && /\.dmg$/i.test(a.name); })
+            || assets.find(function (a) { return a.name && /\.zip$/i.test(a.name); });
+          const primaryAsset = isWindows ? (winAsset || macAsset || assets[0]) : (macAsset || assets[0]);
           const dlUrl = primaryAsset ? primaryAsset.browser_download_url : (data.html_url || (ghBase + "/releases/latest"));
           primaryBtn.href = dlUrl;
           navBtn.href = dlUrl;
-          primaryBtn.textContent = "立即下载 macOS 版 (" + tag + ")";
+          if (isWindows && winAsset) {
+            primaryBtn.textContent = "立即下载 Windows 安装包 (" + tag + " · setup.exe)";
+            navBtn.textContent = "下载 Windows 版";
+          } else if (isWindows) {
+            primaryBtn.href = data.html_url || (ghBase + "/releases/latest");
+            primaryBtn.textContent = "前往获取 Windows 版 (" + tag + ")";
+          } else {
+            primaryBtn.textContent = "立即下载 macOS 版 (" + tag + ")";
+          }
           document.getElementById("nav-version").textContent = tag;
           document.getElementById("release-ver-text").textContent = "最新版本：" + tag;
           if (primaryAsset && primaryAsset.size) {
             const mb = (primaryAsset.size / (1024 * 1024)).toFixed(1);
-            document.getElementById("release-size-text").textContent = "安装包约 " + mb + " MB · Apple Silicon";
+            document.getElementById("release-size-text").textContent = isWindows && winAsset
+              ? "安装包约 " + mb + " MB · Win10/11 x64（如遇 SmartScreen 蓝框，点「更多信息」→「仍要运行」）"
+              : "安装包约 " + mb + " MB · Apple Silicon";
           }
           if (data.published_at) {
             document.getElementById("release-date-text").textContent = "更新日期：" + data.published_at.slice(0, 10);
@@ -648,7 +663,9 @@
         })
         .catch(function () {
           const fb = cfg.fallbackVersion || "v2.3.0";
-          primaryBtn.textContent = "前往下载 macOS 版 (" + fb + ")";
+          primaryBtn.textContent = isWindows
+            ? "前往下载 Windows 版 (" + fb + ")"
+            : "前往下载 macOS 版 (" + fb + ")";
         });
     })();
   </script>
