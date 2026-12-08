@@ -14,7 +14,7 @@
       <a class="brand" href="#">
         <img class="brand-logo" src="./assets/logo-light.png" alt="墨韵 EPUB Logo" />
         <span>墨韵 EPUB</span>
-        <span class="ver-pill" id="nav-version">v2.2.0</span>
+        <span class="ver-pill" id="nav-version">v2.3.0</span>
       </a>
       <nav class="nav-links">
         <a href="#compare">效果对比</a>
@@ -52,7 +52,7 @@
         </div>
 
         <div class="release-meta">
-          <span id="release-ver-text">当前版本：v2.2.0</span>
+          <span id="release-ver-text">当前版本：v2.3.0</span>
           <span id="release-size-text">支持 macOS 14.0+（M 系列芯片）</span>
           <span id="release-date-text">免费个人使用 · 零隐私上传</span>
         </div>
@@ -299,6 +299,27 @@
         </div>
 
         <div class="timeline">
+          <!-- v2.3.0 -->
+          <article class="tl-item reveal">
+            <span class="tl-dot"></span>
+            <div class="glass-card">
+              <div class="tl-head">
+                <div class="tl-title-group">
+                  <span class="tl-ver">v2.3.0</span>
+                  <span class="tl-badge">最新版</span>
+                  <span class="tl-date">DMG 安装重塑 · 原书页码微调 · 书库与编辑丝滑升级</span>
+                </div>
+                <a class="btn btn-glass btn-sm" data-release-tag="v2.3.0" href="#" target="_blank" rel="noopener">查看 v2.3.0 发布页</a>
+              </div>
+              <ul class="tl-list">
+                <li><strong>彻底修复 macOS「无法打开 -47」安装报错</strong>：构建签名前自动清理扩展属性与资源叉，改用纯净归档并<strong>新增标准 <code>.dmg</code> 拖拽安装包</strong>（内置「应用程序」替身），装完即用不卡锁。</li>
+                <li><strong>新增「修改段落原书页码」</strong>：轻点中栏段落顶部的 <code>P.N</code> 小胶囊即可极简调整当前段对应的原书页码，支持一键「同步顺延本章后续段落」，实时联动右侧原页对照并支持 <code>⌘Z</code> 撤回。</li>
+                <li><strong>左侧「墨韵书库」丝滑滚动与秒开</strong>：新增线程安全封面缩略图内存缓存、隔离单卡悬停重绘、Metal 离屏合成底层流光，并将书库索引与大工程打开全面异步化。</li>
+                <li><strong>目录展开灵敏度与底部脚注抽屉重构</strong>：扩大二三级小标题展开热区并支持点击「<code>· N 节</code>」直接展开；底部脚注抽屉改用不透明原生底色与多行卡片布局，消除穿透重叠与按钮挤压。</li>
+              </ul>
+            </div>
+          </article>
+
           <!-- v2.2.0 -->
           <article class="tl-item reveal">
             <span class="tl-dot"></span>
@@ -306,7 +327,6 @@
               <div class="tl-head">
                 <div class="tl-title-group">
                   <span class="tl-ver">v2.2.0</span>
-                  <span class="tl-badge">最新版</span>
                   <span class="tl-date">数学排版 · 极简中栏 · 液态玻璃新标</span>
                 </div>
                 <a class="btn btn-glass btn-sm" data-release-tag="v2.2.0" href="#" target="_blank" rel="noopener">查看 v2.2.0 发布页</a>
@@ -607,16 +627,19 @@
       fetch(apiLatest)
         .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
         .then(function (data) {
-          const tag = data.tag_name || cfg.fallbackVersion || "v2.2.0";
-          const zipAsset = (data.assets || []).find(function (a) { return a.name && a.name.endsWith(".zip"); }) || (data.assets || [])[0];
-          const dlUrl = zipAsset ? zipAsset.browser_download_url : (data.html_url || (ghBase + "/releases/latest"));
+          const tag = data.tag_name || cfg.fallbackVersion || "v2.3.0";
+          const assets = data.assets || [];
+          const primaryAsset = assets.find(function (a) { return a.name && a.name.endsWith(".dmg"); })
+            || assets.find(function (a) { return a.name && a.name.endsWith(".zip"); })
+            || assets[0];
+          const dlUrl = primaryAsset ? primaryAsset.browser_download_url : (data.html_url || (ghBase + "/releases/latest"));
           primaryBtn.href = dlUrl;
           navBtn.href = dlUrl;
           primaryBtn.textContent = "立即下载 macOS 版 (" + tag + ")";
           document.getElementById("nav-version").textContent = tag;
           document.getElementById("release-ver-text").textContent = "最新版本：" + tag;
-          if (zipAsset && zipAsset.size) {
-            const mb = (zipAsset.size / (1024 * 1024)).toFixed(1);
+          if (primaryAsset && primaryAsset.size) {
+            const mb = (primaryAsset.size / (1024 * 1024)).toFixed(1);
             document.getElementById("release-size-text").textContent = "安装包约 " + mb + " MB · Apple Silicon";
           }
           if (data.published_at) {
@@ -624,7 +647,7 @@
           }
         })
         .catch(function () {
-          const fb = cfg.fallbackVersion || "v2.2.0";
+          const fb = cfg.fallbackVersion || "v2.3.0";
           primaryBtn.textContent = "前往下载 macOS 版 (" + fb + ")";
         });
     })();
