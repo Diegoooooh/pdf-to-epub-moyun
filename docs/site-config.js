@@ -1,7 +1,7 @@
 window.MOYUN_SITE_CONFIG = {
   repoOwner: "Diegoooooh",
   repoName: "pdf-to-epub-moyun",
-  fallbackVersion: "v2.3.0",
+  fallbackVersion: "v3.0.0",
   mirrorDownloadUrl: "",
   mirrorDownloadLabel: "国内网盘备用下载（即将补充）",
   authorName: "Diegoooooh",
