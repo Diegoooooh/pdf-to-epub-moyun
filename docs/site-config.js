@@ -1,9 +1,11 @@
 window.MOYUN_SITE_CONFIG = {
   repoOwner: "Diegoooooh",
   repoName: "pdf-to-epub-moyun",
-  fallbackVersion: "v3.0.0",
+  fallbackVersion: "v3.0.1",
+  sideloadlyUrl: "https://sideloadly.io/",
+  macUnblockCmd: "xattr -cr /Applications/墨韵EPUB.app",
   mirrorDownloadUrl: "",
-  mirrorDownloadLabel: "国内网盘备用下载（即将补充）",
+  mirrorDownloadLabel: "国内网盘备用通道（待配置）",
   authorName: "Diegoooooh",
   contactHint: "小红书同名账号 / GitHub Issues 反馈",
   sponsorImagePath: "./sponsor.png",
